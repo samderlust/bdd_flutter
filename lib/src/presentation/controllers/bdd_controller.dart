@@ -97,18 +97,20 @@ class BDDController {
     }
   }
 
-  /// The `.feature` files to build, sorted, or `null` after printing why
-  /// there are none.
+  /// The `.feature` files to build, sorted, from the test directory and
+  /// the end-to-end directory, or `null` after printing why there are none.
   List<String>? findFeatureFiles(BDDConfig config) {
-    final testDir = Directory(config.testDir);
-    if (!testDir.existsSync()) {
-      stdout.writeln('Directory "${config.testDir}" not found.');
+    final dirs = config.featureDirs.where((d) => Directory(d).existsSync()).toList();
+    if (dirs.isEmpty) {
+      stdout.writeln('Directory "${config.featureDirs.join('" or "')}" not found.');
       return null;
     }
-    final paths = testDir.listSync(recursive: true).map((f) => f.path).where((p) => p.endsWith('.feature')).toList()
-      ..sort();
+    final paths = [
+      for (final dir in dirs)
+        ...Directory(dir).listSync(recursive: true).map((f) => f.path).where((p) => p.endsWith('.feature')),
+    ]..sort();
     if (paths.isEmpty) {
-      stdout.writeln('No .feature files found in "${config.testDir}".');
+      stdout.writeln('No .feature files found in "${dirs.join('" or "')}".');
       return null;
     }
     stdout.writeln('Found ${paths.length} feature file(s).');

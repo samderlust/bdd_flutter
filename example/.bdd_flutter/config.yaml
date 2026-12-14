@@ -1,0 +1,4 @@
+# Features in integration_test/ are generated as end-to-end tests that run
+# the real app; everything in test/ stays widget and unit tests.
+e2e:
+  preset: integration_test

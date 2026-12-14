@@ -1,3 +1,4 @@
+import 'e2e_config.dart';
 import 'steps_mode.dart';
 
 /// Configuration loaded from `.bdd_flutter/config.yaml`.
@@ -33,7 +34,11 @@ class BDDConfig {
   /// the 2.x generated contract.
   final StepsMode stepsMode;
 
+  /// End-to-end tests (e.g. Patrol), or `null` when the project has none.
+  final E2EConfig? e2e;
+
   const BDDConfig({
+    this.e2e,
     this.testDir = 'test/',
     this.generateWidgetTests = true,
     this.ignoreFeatures = const [],
@@ -42,4 +47,8 @@ class BDDConfig {
     this.legacyScenarioSuffix = 'Scenario',
     this.stepsMode = StepsMode.expressions,
   });
+
+  /// The directories to scan for `.feature` files: [testDir], then the
+  /// end-to-end directory.
+  List<String> get featureDirs => [testDir, ?e2e?.dir];
 }

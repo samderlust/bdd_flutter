@@ -6,6 +6,7 @@ import '../../domain/feature_files.dart';
 import '../../domain/shared_files.dart';
 import '../../domain/step_definition.dart';
 import '../../domain/steps_class.dart';
+import '../../domain/test_harness.dart';
 import '../../domain/unresolved_reason.dart';
 import '../../domain/unresolved_step.dart';
 import '../../infrastructure/builders/expression_step_calls.dart';
@@ -94,10 +95,9 @@ class ExpressionsBuild {
     BuildFileWriter write,
     UndefinedSteps undefined,
   ) async {
-    final testBuilder = TestFileBuilder(widgetTestsByDefault: config.generateWidgetTests);
-    final needsTester = testBuilder.needsTester(files.feature);
+    final testBuilder = _testBuilder(files, config);
     if (!File(files.stepsPath).existsSync()) {
-      await write(files.stepsPath, _newStepsFile(files, config, shared, needsTester), created: true);
+      await write(files.stepsPath, _newStepsFile(files, config, shared, testBuilder), created: true);
     }
     final stepsFile = _reader.read(files.stepsPath);
     final own = stepsFile.classNamed(files.stepsClass);
@@ -110,15 +110,24 @@ class ExpressionsBuild {
     await write(files.testPath, testBuilder.build(files, calls));
     report.addTags(files.feature);
     _warnOnce(report, reported, [...stepsFile.problems, ...calls.problems].map((p) => '$p'));
-    _reportFeature(report, files, own, calls, needsTester: needsTester);
+    _reportFeature(report, files, own, calls, testBuilder, shared);
     undefined.add(files, own, calls.unresolved);
     return calls.usedDefinitions;
   }
 
-  String _newStepsFile(FeatureFiles files, BDDConfig config, _SharedContext shared, bool needsTester) {
+  /// End-to-end features get their harness for every scenario; the others
+  /// get `testWidgets` or `test`.
+  TestFileBuilder _testBuilder(FeatureFiles files, BDDConfig config) {
+    final e2e = config.e2e;
+    if (e2e != null && e2e.contains(files.feature.path)) return TestFileBuilder.e2e(e2e.harness);
+    return TestFileBuilder(widgetTestsByDefault: config.generateWidgetTests);
+  }
+
+  String _newStepsFile(FeatureFiles files, BDDConfig config, _SharedContext shared, TestFileBuilder testBuilder) {
     return _stepsFileBuilder.build(
       files,
-      needsTester: needsTester,
+      needsTester: testBuilder.needsTester(files.feature),
+      harness: testBuilder.harness,
       sharedMixin: shared.mixin?.name,
       sharedImport: shared.mixin == null ? null : SharedFiles.relativeImport(files.stepsPath, shared.files.stepsPath),
       mixinDeclaresTester: shared.declaresTester,
@@ -130,19 +139,46 @@ class ExpressionsBuild {
     BuildReport report,
     FeatureFiles files,
     StepsClass? own,
-    ExpressionStepCalls calls, {
-    required bool needsTester,
-  }) {
+    ExpressionStepCalls calls,
+    TestFileBuilder testBuilder,
+    _SharedContext shared,
+  ) {
     final featureFile = '${files.feature.fileName}.feature';
+    final harness = testBuilder.harness;
+    final needsTester = testBuilder.needsTester(files.feature);
     report.addWarnings([
       if (own == null) '${files.stepsPath} has no class ${files.stepsClass}; every step of $featureFile is undefined.',
       for (final step in calls.unresolved)
         if (step.reason != UnresolvedReason.undefined) '$featureFile: ${_describe(step)}',
       ...calls.warnings,
-      if (needsTester && own != null && !own.declaresTester)
-        '${files.stepsPath}: $featureFile has widget tests; add `late WidgetTester tester;` to ${files.stepsClass}.',
+      if (needsTester && own != null && !own.declares(harness))
+        '${files.stepsPath}: $featureFile has ${_kind(harness)} tests; add `${harness.fieldDeclaration}` to ${files.stepsClass}.',
+      if (testBuilder.ignoresUnitTests(files.feature))
+        '$featureFile is an end-to-end feature: @unitTest is ignored, every scenario uses ${harness.testFunction}.',
+      ?_sharedTesterWarning(files, own, shared, harness, needsTester: needsTester),
     ]);
     _warnUnused(report, own, calls.usedDefinitions, files.stepsPath);
+  }
+
+  String _kind(TestHarness harness) => harness.isWidgetTester ? 'widget' : harness.testFunction;
+
+  /// When [own] mixes in a shared mixin that needs a `WidgetTester tester`
+  /// but stores another harness's tester, how to give the mixin its tester.
+  String? _sharedTesterWarning(
+    FeatureFiles files,
+    StepsClass? own,
+    _SharedContext shared,
+    TestHarness harness, {
+    required bool needsTester,
+  }) {
+    final mixin = shared.mixin;
+    if (!needsTester || own == null || mixin == null || harness.isWidgetTester) return null;
+    if (!shared.declaresTester || !own.mixins.contains(mixin.name) || own.declaresTester) return null;
+    final getter = harness.widgetTesterGetter;
+    return getter == null
+        ? '${files.stepsPath}: ${mixin.name} needs a WidgetTester `tester`, which ${harness.testerType} does not give; '
+              'set widget_tester in the e2e config.'
+        : '${files.stepsPath}: ${mixin.name} needs `tester`; add `@override $getter` to ${files.stepsClass}.';
   }
 
   String _describe(UnresolvedStep step) {

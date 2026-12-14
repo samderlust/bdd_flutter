@@ -1,3 +1,11 @@
+## Unreleased
+
+### Features
+
+- End-to-end tests: `e2e: preset: integration_test` in `.bdd_flutter/config.yaml` generates the features in `integration_test/` as `testWidgets` with `IntegrationTestWidgetsFlutterBinding.ensureInitialized()` at the top of `main()`
+- `e2e: preset: patrol` generates the features in `patrol_test/` as `patrolTest`s, and their steps class holds the Patrol tester in `$`. Shared steps work in every directory; a Patrol steps class gives them `tester` with `WidgetTester get tester => $.tester;`
+- Other harnesses can be described with `test_function`, `tester_type`, `tester_field`, `import`, `widget_tester`, `main_setup` and `main_imports`
+
 ## 3.0.0-dev.2
 
 Second pre-release of 3.0. It installs next to current code generators, and leaves 2.x projects that have not migrated yet working.
