@@ -30,3 +30,6 @@ pubspec_overrides.yaml
 /example/android/
 /example/ios/
 /example/windows/
+/example/macos/
+/example/linux/
+/example/web/
