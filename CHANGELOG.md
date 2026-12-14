@@ -1,3 +1,10 @@
+## Unreleased
+
+### Fixes
+
+- `build` skips a feature that still has its 2.x contract (`.bdd_steps.dart`) and a steps class with no `@Given`/`@When`/`@Then`, leaves its tests as they are, and says once to run `migrate` or set `steps_mode: contract`. It used to overwrite working 2.x tests with failing ones and print a snippet for every step
+- `analyzer` may be 13.3 or 14, so bdd_flutter resolves next to current `build_runner`, `freezed` and other generators. The minimum Dart SDK is now 3.11, which `analyzer` 13.3 already required
+
 ## 3.0.0-dev.1
 
 Pre-release of 3.0, for feedback before the stable release.

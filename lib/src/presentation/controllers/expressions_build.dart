@@ -40,21 +40,48 @@ class ExpressionsBuild {
     _warnOnce(report, reported, shared.problems);
     final sharedUsed = <StepDefinition>{};
     final undefined = UndefinedSteps(shared.files, shared.mixin);
+    var unmigrated2x = 0;
     for (final feature in features) {
       final files = FeatureFiles(feature, stepsSuffix: config.stepsSuffix);
       if (_isUnmigrated1x(files)) {
         report.skip('Skipped (1.x scenarios file): ${feature.path}. Run `dart run bdd_flutter migrate` first.');
         continue;
       }
+      if (_isUnmigrated2x(files)) {
+        report.skip('Skipped (2.x steps contract): ${feature.path}.');
+        unmigrated2x++;
+        continue;
+      }
       final used = await _buildFeature(files, config, shared, report, reported, write, undefined);
       sharedUsed.addAll(used.where((d) => d.ownerName == shared.mixin?.name));
     }
+    _warnUnmigrated2x(report, unmigrated2x);
     _warnUnused(report, shared.mixin, sharedUsed, shared.files.stepsPath);
     undefined.hints().forEach(report.addUndefinedStep);
   }
 
   bool _isUnmigrated1x(FeatureFiles files) {
     return File(files.legacyScenariosPath).existsSync() && !File(files.stepsPath).existsSync();
+  }
+
+  /// Whether [files] still has its 2.x contract and a steps class without a
+  /// single annotated step: building it would replace working 2.x tests with
+  /// failing ones. A class with annotations builds, contract or not.
+  bool _isUnmigrated2x(FeatureFiles files) {
+    if (!File(files.contractPath).existsSync() || !File(files.stepsPath).existsSync()) return false;
+    final own = _reader.read(files.stepsPath).classNamed(files.stepsClass);
+    return own != null && own.steps.isEmpty;
+  }
+
+  void _warnUnmigrated2x(BuildReport report, int count) {
+    if (count == 0) return;
+    final features = count == 1 ? '1 feature still uses' : '$count features still use';
+    final were = count == 1 ? 'was skipped; its tests were' : 'were skipped; their tests were';
+    report.addWarnings([
+      '$features a 2.x steps contract (.bdd_steps.dart) and $were left as they are. '
+          'Run `dart run bdd_flutter migrate`, or add `steps_mode: contract` to .bdd_flutter/config.yaml '
+          'to keep the 2.x behaviour.',
+    ]);
   }
 
   /// Builds one feature; returns the definitions its steps used.

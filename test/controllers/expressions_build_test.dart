@@ -299,5 +299,69 @@ class ShoppingCartSteps {
       expect(File(path('cart/cart_steps.dart')).existsSync(), isFalse);
       expect(File(path('cart/cart.bdd_test.dart')).existsSync(), isFalse);
     });
+
+    test('skips features that still use a 2.x contract, keeps their tests and says how to move on', () async {
+      // Arrange
+      write('cart/cart.feature', _cartFeature);
+      write('cart/cart.bdd_steps.dart', 'abstract class ShoppingCartStepsContract {}\n');
+      write('cart/cart_steps.dart', '''
+import 'cart.bdd_steps.dart';
+
+class ShoppingCartSteps implements ShoppingCartStepsContract {
+  Future<void> iAdd(num quantity, String item) async {}
+}
+''');
+      write('cart/cart.bdd_test.dart', '// 2.x test\n');
+
+      // Act
+      final report = await build();
+
+      // Assert
+      expect(read('cart/cart.bdd_test.dart'), '// 2.x test\n');
+      expect(report.undefinedSteps, isEmpty);
+      expect(report.warnings, [
+        '1 feature still uses a 2.x steps contract (.bdd_steps.dart) and was skipped; its tests were left as they are. '
+            'Run `dart run bdd_flutter migrate`, or add `steps_mode: contract` to .bdd_flutter/config.yaml '
+            'to keep the 2.x behaviour.',
+      ]);
+    });
+
+    test('builds a feature whose class has annotations even when its 2.x contract is still there', () async {
+      // Arrange
+      write('cart/cart.feature', _cartFeature);
+      write('cart/cart.bdd_steps.dart', 'abstract class ShoppingCartStepsContract {}\n');
+      write('cart/cart_steps.dart', '''
+import 'package:bdd_flutter/bdd_flutter.dart';
+
+class ShoppingCartSteps {
+  @When('I add {int} {string}')
+  Future<void> iAdd(int quantity, String item) async {}
+
+  @Then('the cart has {int} item(s)')
+  Future<void> theCartHas(int count) async {}
+}
+''');
+
+      // Act
+      final report = await build();
+
+      // Assert
+      expect(read('cart/cart.bdd_test.dart'), contains("await steps.iAdd(2, 'apple');"));
+      expect(report.warnings, isEmpty);
+    });
+
+    test('creates the steps file for a feature with a stray contract and no steps file', () async {
+      // Arrange
+      write('cart/cart.feature', _cartFeature);
+      write('cart/cart.bdd_steps.dart', 'abstract class ShoppingCartStepsContract {}\n');
+
+      // Act
+      final report = await build();
+
+      // Assert
+      expect(read('cart/cart_steps.dart'), contains('class ShoppingCartSteps {'));
+      expect(File(path('cart/cart.bdd_test.dart')).existsSync(), isTrue);
+      expect(report.undefinedSteps, hasLength(2));
+    });
   });
 }

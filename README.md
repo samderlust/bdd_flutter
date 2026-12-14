@@ -376,7 +376,7 @@ steps_mode: expressions
 steps_mode: contract
 ```
 
-`build` then works exactly as in 2.x; see [Contract mode](#contract-mode-2x). Without this line, a 2.x project does not build until it is migrated.
+`build` then works exactly as in 2.x; see [Contract mode](#contract-mode-2x). Without this line, `build` skips every feature that still has its 2.x contract, leaves its tests as they are, and asks you to migrate.
 
 **Move to expressions.** Commit your work, then run:
 
