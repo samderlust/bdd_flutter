@@ -1,4 +1,6 @@
-## Unreleased
+## 3.0.0-dev.2
+
+Second pre-release of 3.0. It installs next to current code generators, and leaves 2.x projects that have not migrated yet working.
 
 ### Fixes
 
