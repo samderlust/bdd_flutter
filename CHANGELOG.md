@@ -1,15 +1,4 @@
-## 3.0.0-dev.2
-
-Second pre-release of 3.0. It installs next to current code generators, and leaves 2.x projects that have not migrated yet working.
-
-### Fixes
-
-- `build` skips a feature that still has its 2.x contract (`.bdd_steps.dart`) and a steps class with no `@Given`/`@When`/`@Then`, leaves its tests as they are, and says once to run `migrate` or set `steps_mode: contract`. It used to overwrite working 2.x tests with failing ones and print a snippet for every step
-- `analyzer` may be 13.3 or 14, so bdd_flutter resolves next to current `build_runner`, `freezed` and other generators. The minimum Dart SDK is now 3.11, which `analyzer` 13.3 already required
-
-## 3.0.0-dev.1
-
-Pre-release of 3.0, for feedback before the stable release.
+## 3.0.0
 
 3.0 connects steps to code with [Cucumber Expressions](https://github.com/cucumber/cucumber-expressions#readme), using the official [`cucumber_expressions`](https://pub.dev/packages/cucumber_expressions) package (#11). `.feature` files do not change. Projects that want to keep the 2.x behaviour can set `steps_mode: contract` in `.bdd_flutter/config.yaml`; see "Upgrading from 2.x" in the README.
 
@@ -22,11 +11,12 @@ Pre-release of 3.0, for feedback before the stable release.
     Future<void> iAdd(int quantity, String item, double price) async { ... }
   }
   ```
-  A 2.x project without `steps_mode: contract` in its config fails to build until it is migrated
+  In a 2.x project without `steps_mode: contract` in its config, `build` skips every feature that still has its 2.x contract (`.bdd_steps.dart`), leaves its tests as they are, and asks you to run `migrate`
 - In expressions mode, `<name>.bdd_steps.dart` (the generated `<Feature>StepsContract`) is no longer generated; steps classes no longer `implements` it or use `@override`
 - Step values are typed by the expression (`{int}`, `{float}`, `{string}`, `{word}`, `{}`, ...) instead of being inferred from the step text, so `num` parameters can become `int` or `double`. `{num}` and `{bool}` are available to keep 2.x signatures
 - A step with no matching method, or with several, makes its test fail with a clear message (`Undefined step: ...`, `Ambiguous step: ...`) instead of being a compile error
-- New dependencies: `cucumber_expressions` and `analyzer` (steps files are read from source, never run)
+- New dependencies: `cucumber_expressions` and `analyzer` 13.3 or 14 (steps files are read from source, never run)
+- Minimum Dart SDK is 3.11 (required by `analyzer` 13.3)
 
 ### Features
 
