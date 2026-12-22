@@ -29,7 +29,9 @@ class LoginJourneySteps with SharedSteps {
   @When('I tap {string}')
   Future<void> iTap(String label) async {
     await tester.tap(find.widgetWithText(ElevatedButton, label));
-    // The real repository answers after a delay; wait until it has.
+    // The real repository answers after a delay of up to a second. Logging out
+    // shows no animation meanwhile, so pumpAndSettle alone would return early.
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
   }
 
