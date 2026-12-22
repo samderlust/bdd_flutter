@@ -5,6 +5,7 @@ import '../../domain/feature_files.dart';
 import '../../domain/rule.dart';
 import '../../domain/scenario.dart';
 import '../../domain/step.dart';
+import '../../domain/test_harness.dart';
 import '../../domain/value_type.dart';
 import '../../extensions/string_x.dart';
 import '../steps/column_types.dart';
@@ -22,13 +23,32 @@ class TestFileBuilder {
   /// When a scenario has no `@unitTest`/`@widgetTest`, generate `testWidgets`.
   final bool widgetTestsByDefault;
 
-  const TestFileBuilder({this.widgetTestsByDefault = true});
+  /// How non-unit tests are declared: `testWidgets` by default.
+  final TestHarness harness;
+
+  /// Whether every scenario uses [harness], ignoring `@unitTest`, as
+  /// end-to-end features do.
+  final bool harnessOnly;
+
+  const TestFileBuilder({this.widgetTestsByDefault = true}) : harness = TestHarness.widget, harnessOnly = false;
+
+  /// For end-to-end features: every scenario is a [harness] test.
+  const TestFileBuilder.e2e(this.harness) : widgetTestsByDefault = true, harnessOnly = true;
 
   /// Builds the test file for [files]'s feature, calling steps with [calls].
   String build(FeatureFiles files, StepCalls calls) {
     final body = _body(files, calls);
     final buffer = StringBuffer(generatedHeader('${files.feature.fileName}.feature'))
-      ..writeln("import 'package:flutter_test/flutter_test.dart';\n")
+      ..writeln("import '${TestHarness.flutterTestImport}';");
+    final harnessImports = {
+      if (needsTester(files.feature)) harness.importUri,
+      ...harness.mainImports,
+    }.where((uri) => uri != TestHarness.flutterTestImport).toList()..sort();
+    for (final uri in harnessImports) {
+      buffer.writeln("import '$uri';");
+    }
+    buffer
+      ..writeln()
       ..writeln("import '${files.stepsFileName}';");
     for (final path in calls.imports) {
       buffer.writeln("import '$path';");
@@ -41,11 +61,14 @@ class TestFileBuilder {
 
   /// `main()`, written first because [StepCalls.imports] depends on it.
   String _body(FeatureFiles files, StepCalls calls) {
-    final writer = _TestWriter(files, calls, widgetTestsByDefault);
+    final writer = _TestWriter(files, calls, this);
     final feature = files.feature;
-    final buffer = StringBuffer()
-      ..writeln('void main() {')
-      ..writeln('  group(${feature.name.toDartStringLiteral}, () {');
+    final buffer = StringBuffer()..writeln('void main() {');
+    for (final statement in harness.mainSetUp) {
+      buffer.writeln('  $statement');
+    }
+    if (harness.mainSetUp.isNotEmpty) buffer.writeln();
+    buffer.writeln('  group(${feature.name.toDartStringLiteral}, () {');
     for (final scenario in feature.scenarios) {
       writer.writeScenario(buffer, scenario);
     }
@@ -62,28 +85,43 @@ class TestFileBuilder {
     return buffer.toString();
   }
 
-  /// Whether any scenario of [feature] becomes a widget test, so the steps
-  /// class needs a `tester` field.
-  bool needsTester(Feature feature) {
-    bool isWidget(Rule? rule, Scenario s) =>
-        !ScenarioSettings.of(feature, rule, s, widgetTestsByDefault: widgetTestsByDefault).isUnitTest;
-    return feature.scenarios.any((s) => isWidget(null, s)) ||
-        feature.rules.any((r) => r.scenarios.any((s) => isWidget(r, s)));
+  /// Whether any scenario of [feature] becomes a [harness] test, so the
+  /// steps class needs the harness's tester field.
+  bool needsTester(Feature feature) => _scenarios(feature).any((s) => !isUnitTest(feature, s.rule, s.scenario));
+
+  /// Whether [feature] asks for unit tests that [harnessOnly] turns into
+  /// [harness] tests.
+  bool ignoresUnitTests(Feature feature) {
+    if (!harnessOnly) return false;
+    return _scenarios(feature).any((s) => ScenarioSettings.of(feature, s.rule, s.scenario).isUnitTest);
   }
+
+  /// Whether [scenario] becomes a `test()` instead of a [harness] test.
+  bool isUnitTest(Feature feature, Rule? rule, Scenario scenario) {
+    if (harnessOnly) return false;
+    return ScenarioSettings.of(feature, rule, scenario, widgetTestsByDefault: widgetTestsByDefault).isUnitTest;
+  }
+
+  Iterable<({Rule? rule, Scenario scenario})> _scenarios(Feature feature) => [
+    for (final s in feature.scenarios) (rule: null, scenario: s),
+    for (final r in feature.rules)
+      for (final s in r.scenarios) (rule: r, scenario: s),
+  ];
 }
 
 /// Writes the tests of one feature.
 class _TestWriter {
   final FeatureFiles files;
   final StepCalls calls;
-  final bool widgetTestsByDefault;
+  final TestFileBuilder builder;
 
-  _TestWriter(this.files, this.calls, this.widgetTestsByDefault);
+  _TestWriter(this.files, this.calls, this.builder);
 
   void writeScenario(StringBuffer buffer, Scenario scenario, {Rule? rule}) {
-    final settings = ScenarioSettings.of(files.feature, rule, scenario, widgetTestsByDefault: widgetTestsByDefault);
+    final settings = ScenarioSettings.of(files.feature, rule, scenario);
+    final unitTest = builder.isUnitTest(files.feature, rule, scenario);
     if (!scenario.isOutline) {
-      _writeTest(buffer, scenario.name, settings, settings.tagsFor(), settings.skip, () {
+      _writeTest(buffer, scenario.name, unitTest, settings.tagsFor(), settings.skip, () {
         _writeSteps(buffer, scenario, rule, const {}, const {});
       });
       return;
@@ -93,7 +131,7 @@ class _TestWriter {
     for (final table in scenario.examples) {
       for (var i = 0; i < table.rows.length; i++) {
         final row = table.rows[i];
-        _writeTest(buffer, _rowName(table, i), settings, settings.tagsFor(table), settings.skipFor(table), () {
+        _writeTest(buffer, _rowName(table, i), unitTest, settings.tagsFor(table), settings.skipFor(table), () {
           _writeSteps(buffer, scenario, rule, row, columns);
         });
       }
@@ -111,20 +149,22 @@ class _TestWriter {
   void _writeTest(
     StringBuffer buffer,
     String name,
-    ScenarioSettings settings,
+    bool unitTest,
     List<String> tags,
     bool skip,
     void Function() writeBody,
   ) {
     final literal = name.toDartStringLiteral;
-    if (settings.isUnitTest) {
+    final harness = builder.harness;
+    final field = harness.testerField;
+    if (unitTest) {
       buffer
         ..writeln('  test($literal, () async {')
         ..writeln('    final steps = ${files.stepsClass}();');
     } else {
       buffer
-        ..writeln('  testWidgets($literal, (tester) async {')
-        ..writeln('    final steps = ${files.stepsClass}()..tester = tester;');
+        ..writeln('  ${harness.testFunction}($literal, ($field) async {')
+        ..writeln('    final steps = ${files.stepsClass}()..$field = $field;');
     }
     for (final statement in calls.setUpStatements) {
       buffer.writeln('    $statement');

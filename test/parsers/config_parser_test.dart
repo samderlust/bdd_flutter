@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bdd_flutter/src/domain/steps_mode.dart';
+import 'package:bdd_flutter/src/domain/test_harness.dart';
 import 'package:bdd_flutter/src/infrastructure/parsers/config_parser.dart';
 import 'package:test/test.dart';
 
@@ -129,6 +130,108 @@ scenario_suffix: "Steps"
 
       expect(config.stepsSuffix, equals('Definitions'));
       expect(config.legacyScenarioSuffix, equals('Steps'));
+    });
+
+    group('e2e', () {
+      Future<void> writeConfig(String yaml) async {
+        Directory('${tempDir.path}/.bdd_flutter').createSync();
+        File('${tempDir.path}/.bdd_flutter/config.yaml').writeAsStringSync(yaml);
+      }
+
+      test('is null when absent', () async {
+        expect((await parserInDir().loadConfig()).e2e, isNull);
+      });
+
+      test('reads the patrol preset with its default dir', () async {
+        // Arrange
+        await writeConfig('e2e:\n  preset: patrol\n');
+
+        // Act
+        final config = await parserInDir().loadConfig();
+
+        // Assert
+        expect(config.e2e!.dir, 'patrol_test/');
+        expect(config.e2e!.harness.testFunction, 'patrolTest');
+        expect(config.e2e!.harness.testerField, r'$');
+        expect(config.featureDirs, ['test/', 'patrol_test/']);
+      });
+
+      test('reads the integration_test preset', () async {
+        // Arrange
+        await writeConfig('e2e:\n  preset: integration_test\n');
+
+        // Act
+        final e2e = (await parserInDir().loadConfig()).e2e!;
+
+        // Assert
+        expect(e2e.dir, 'integration_test/');
+        expect(e2e.harness.testFunction, 'testWidgets');
+        expect(e2e.harness.isWidgetTester, isTrue);
+        expect(e2e.harness.mainSetUp, ['IntegrationTestWidgetsFlutterBinding.ensureInitialized();']);
+        expect(e2e.harness.mainImports, ['package:integration_test/integration_test.dart']);
+      });
+
+      test('lets keys next to a preset override it', () async {
+        // Arrange
+        await writeConfig('''
+e2e:
+  preset: integration_test
+  dir: e2e/
+  main_setup:
+    - setUpE2e();
+  main_imports:
+    - e2e_setup.dart
+''');
+
+        // Act
+        final e2e = (await parserInDir().loadConfig()).e2e!;
+
+        // Assert
+        expect(e2e.dir, 'e2e/');
+        expect(e2e.harness.mainSetUp, ['setUpE2e();']);
+        expect(e2e.harness.mainImports, ['e2e_setup.dart']);
+      });
+
+      test('reads a custom harness', () async {
+        // Arrange
+        await writeConfig('''
+e2e:
+  dir: integration_test/
+  test_function: myE2eTest
+  tester_type: MyTester
+  tester_field: app
+  import: package:my_e2e/my_e2e.dart
+''');
+
+        // Act
+        final harness = (await parserInDir().loadConfig()).e2e!.harness;
+
+        // Assert
+        expect(harness.testFunction, 'myE2eTest');
+        expect(harness.fieldDeclaration, 'late MyTester app;');
+        expect(harness.importUri, 'package:my_e2e/my_e2e.dart');
+        expect(harness.widgetTesterGetter, isNull);
+      });
+
+      test('rejects an unknown preset', () async {
+        await writeConfig('e2e:\n  preset: maestro\n');
+        await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+      });
+
+      test('rejects a custom harness with missing keys', () async {
+        await writeConfig('e2e:\n  dir: e2e/\n  test_function: myE2eTest\n');
+        await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+      });
+
+      test('rejects e2e with steps_mode: contract', () async {
+        await writeConfig('steps_mode: contract\ne2e:\n  preset: patrol\n');
+        await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+      });
+    });
+
+    test('patrol preset gives shared steps a WidgetTester', () {
+      expect(TestHarness.patrol.widgetTesterGetter, r'WidgetTester get tester => $.tester;');
+      expect(TestHarness.widget.widgetTesterGetter, isNull);
     });
   });
 }

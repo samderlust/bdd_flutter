@@ -290,6 +290,85 @@ class LoginSteps {
 }
 ```
 
+### End-to-end tests (integration_test, Patrol)
+
+Features in a separate directory can be generated as end-to-end tests that run on a device.
+
+**Flutter's `integration_test`.** Add `integration_test: sdk: flutter` to your dev dependencies, then:
+
+```yaml
+# .bdd_flutter/config.yaml
+e2e:
+  preset: integration_test   # dir defaults to integration_test/
+```
+
+`build` scans `integration_test/` too. Its tests are `testWidgets` like widget tests, with the binding set up first, and steps classes keep `late WidgetTester tester;`:
+
+```dart
+// integration_test/login/login.bdd_test.dart (generated)
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Login', () {
+    testWidgets('Valid user', (tester) async {
+      final steps = LoginSteps()..tester = tester;
+      ...
+```
+
+Run them with `flutter test integration_test`.
+
+**[Patrol](https://pub.dev/packages/patrol).** Add Patrol to your app as its docs describe, then:
+
+```yaml
+# .bdd_flutter/config.yaml
+e2e:
+  preset: patrol        # dir defaults to patrol_test/
+```
+
+`build` scans `patrol_test/` too and writes every scenario there as a `patrolTest`. The steps class holds the Patrol tester in `$`:
+
+```dart
+// patrol_test/login/login_steps.dart
+class LoginSteps with SharedSteps {
+  late PatrolIntegrationTester $;
+
+  @override
+  WidgetTester get tester => $.tester; // lets SharedSteps written for widget tests run here
+
+  @When('I log in as {string}')
+  Future<void> iLogInAs(String user) async {
+    await $(#email).enterText(user);
+    await $(#login).tap();
+  }
+}
+
+// patrol_test/login/login.bdd_test.dart (generated)
+patrolTest('Valid user', ($) async {
+  final steps = LoginSteps()..$ = $;
+  await steps.iLogInAs('ann');
+});
+```
+
+Run them with `patrol test`. Steps in `test/shared_steps.dart` are shared with end-to-end features, and `build` checks unused and ambiguous steps across both directories. `@unitTest` and `@widgetTest` are ignored in end-to-end features. End-to-end tests need `steps_mode: expressions`.
+
+Another harness can be described instead of a preset:
+
+```yaml
+e2e:
+  dir: e2e_test/
+  test_function: myE2eTest           # myE2eTest('name', (app) async {...})
+  tester_type: MyTester
+  tester_field: app                  # late MyTester app;
+  import: package:my_e2e/my_e2e.dart
+  widget_tester: app.tester          # optional: gives SharedSteps its `tester`
+  main_setup:                        # optional: statements at the top of main()
+    - MyE2e.init();
+  main_imports:                      # optional: imports main_setup needs
+    - package:my_e2e/setup.dart
+```
+
+Keys given next to a preset override it, e.g. `preset: integration_test` with `dir: e2e/`.
+
 ## Tags
 
 | Tag | Scope | Effect |
@@ -347,6 +426,10 @@ steps_suffix: "Steps"
 #   expressions (default): @Given/@When/@Then methods matched with Cucumber Expressions
 #   contract: 2.x behaviour, a generated contract the steps class implements
 steps_mode: expressions
+
+# End-to-end tests, see "End-to-end tests"
+e2e:
+  preset: integration_test   # or patrol
 ```
 
 | Option | Type | Default | Description |
@@ -357,6 +440,7 @@ steps_mode: expressions
 | `additional_imports` | List | `[]` | Imports added to new `_steps.dart` files |
 | `steps_suffix` | String | `Steps` | Suffix of the steps class name |
 | `steps_mode` | `expressions` or `contract` | `expressions` | `contract` keeps the 2.x generated contract; any other value is an error |
+| `e2e` | Map | none | End-to-end tests: `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
 
 ## Commands
 

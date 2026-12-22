@@ -1,3 +1,11 @@
+## Unreleased
+
+### Features
+
+- End-to-end tests: `e2e: preset: integration_test` in `.bdd_flutter/config.yaml` generates the features in `integration_test/` as `testWidgets` with `IntegrationTestWidgetsFlutterBinding.ensureInitialized()` at the top of `main()`
+- `e2e: preset: patrol` generates the features in `patrol_test/` as `patrolTest`s, and their steps class holds the Patrol tester in `$`. Shared steps work in every directory; a Patrol steps class gives them `tester` with `WidgetTester get tester => $.tester;`
+- Other harnesses can be described with `test_function`, `tester_type`, `tester_field`, `import`, `widget_tester`, `main_setup` and `main_imports`
+
 ## 3.0.0
 
 3.0 connects steps to code with [Cucumber Expressions](https://github.com/cucumber/cucumber-expressions#readme), using the official [`cucumber_expressions`](https://pub.dev/packages/cucumber_expressions) package (#11). `.feature` files do not change. Projects that want to keep the 2.x behaviour can set `steps_mode: contract` in `.bdd_flutter/config.yaml`; see "Upgrading from 2.x" in the README.

@@ -48,7 +48,7 @@ jobs:
 
       - name: Check generated files are committed
         run: |
-          git diff --exit-code -- test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example/ and commit." && exit 1)
+          git diff --exit-code -- test integration_test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example/ and commit." && exit 1)
 
       - name: Run tests
         run: flutter test
