@@ -349,7 +349,7 @@ patrolTest('Valid user', ($) async {
 });
 ```
 
-Run them with `patrol test`. Steps in `test/shared_steps.dart` are shared with end-to-end features, and `build` checks unused and ambiguous steps across both directories. `@unitTest` and `@widgetTest` are ignored in end-to-end features. Their test names leave out `#` (`Example 1`, not `Example #1`): Android cuts a test's name there and would report a failed row as passed. End-to-end tests need `steps_mode: expressions`.
+Run them with `patrol test`. [`example_patrol/`](https://github.com/samderlust/bdd_flutter/tree/main/example_patrol) is a working Android app with this setup. Steps in `test/shared_steps.dart` are shared with end-to-end features, and `build` checks unused and ambiguous steps across both directories. `@unitTest` and `@widgetTest` are ignored in end-to-end features. Their test names leave out `#` (`Example 1`, not `Example #1`): Android cuts a test's name there and would report a failed row as passed. End-to-end tests need `steps_mode: expressions`.
 
 Another harness can be described instead of a preset:
 

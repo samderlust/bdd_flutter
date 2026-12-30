@@ -1,0 +1,4 @@
+# Features in patrol_test/ are generated as Patrol tests that run on a
+# device; everything in test/ stays widget and unit tests.
+e2e:
+  preset: patrol
