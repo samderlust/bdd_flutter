@@ -5,6 +5,7 @@
 - End-to-end tests: `e2e: preset: integration_test` in `.bdd_flutter/config.yaml` generates the features in `integration_test/` as `testWidgets` with `IntegrationTestWidgetsFlutterBinding.ensureInitialized()` at the top of `main()`
 - `e2e: preset: patrol` generates the features in `patrol_test/` as `patrolTest`s, and their steps class holds the Patrol tester in `$`. Shared steps work in every directory; a Patrol steps class gives them `tester` with `WidgetTester get tester => $.tester;`
 - Other harnesses can be described with `test_function`, `tester_type`, `tester_field`, `import`, `widget_tester`, `main_setup` and `main_imports`
+- End-to-end test names leave out `#` (`Example 1`), because Android cuts a test's name there and `patrol test` would exit 0 when an outline row fails. Unit and widget test names keep it
 
 ## 3.0.0
 

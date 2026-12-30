@@ -132,6 +132,47 @@ class LoginSteps with SharedSteps {}
       expect(report.warnings, contains(contains(r'add `@override WidgetTester get tester => $.tester;`')));
     });
 
+    test('leaves # out of end-to-end test names, which Android cuts there', () async {
+      // Arrange
+      const feature = '''
+Feature: Issue #7
+  Rule: Rule #8
+    Scenario: Plain #9
+      When I log in as "#ann"
+
+    Scenario Outline: Outline #10
+      When I log in as "<user>"
+
+      Examples: Users #11
+        | user |
+        | #bob |
+''';
+      write('patrol_test/login/login.feature', feature);
+      write('test/login/login.feature', feature);
+
+      // Act
+      await build(['patrol_test/login/login.feature', 'test/login/login.feature']);
+
+      // Assert
+      final names = RegExp(r"(?:group|patrolTest|testWidgets)\(\s*'([^']*)'");
+      List<String> namesIn(String file) => [for (final m in names.allMatches(read(file))) m.group(1)!];
+      expect(namesIn('patrol_test/login/login.bdd_test.dart'), [
+        'Issue 7',
+        'Rule: Rule 8',
+        'Plain 9',
+        'Outline 10',
+        'Users 11 1 (user: bob)',
+      ]);
+      expect(namesIn('test/login/login.bdd_test.dart'), [
+        'Issue #7',
+        'Rule: Rule #8',
+        'Plain #9',
+        'Outline #10',
+        'Users #11 #1 (user: #bob)',
+      ]);
+      expect(read('patrol_test/login/login.bdd_test.dart'), contains('When I log in as "#ann"'));
+    });
+
     test('ignores @unitTest in an end-to-end feature, with a warning', () async {
       // Arrange
       write('patrol_test/login/login.feature', '@unitTest\n$_loginFeature');

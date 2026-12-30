@@ -27,7 +27,7 @@ void main() {
       await steps.iSeeTheLoginForm();
     });
     group('Wrong credentials', () {
-      testWidgets('Example #1 (email: test@test.com, password: nope)', (
+      testWidgets('Example 1 (email: test@test.com, password: nope)', (
         tester,
       ) async {
         final steps = LoginJourneySteps()..tester = tester;
@@ -40,7 +40,7 @@ void main() {
         // Then I see "Invalid credentials"
         await steps.iSee('Invalid credentials');
       });
-      testWidgets('Example #2 (email: who@test.com, password: password)', (
+      testWidgets('Example 2 (email: who@test.com, password: password)', (
         tester,
       ) async {
         final steps = LoginJourneySteps()..tester = tester;

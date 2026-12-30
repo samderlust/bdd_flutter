@@ -68,12 +68,12 @@ class TestFileBuilder {
       buffer.writeln('  $statement');
     }
     if (harness.mainSetUp.isNotEmpty) buffer.writeln();
-    buffer.writeln('  group(${feature.name.toDartStringLiteral}, () {');
+    buffer.writeln('  group(${nameLiteral(feature.name)}, () {');
     for (final scenario in feature.scenarios) {
       writer.writeScenario(buffer, scenario);
     }
     for (final rule in feature.rules) {
-      buffer.writeln('  group(${'Rule: ${rule.name}'.toDartStringLiteral}, () {');
+      buffer.writeln('  group(${nameLiteral('Rule: ${rule.name}')}, () {');
       for (final scenario in rule.scenarios) {
         writer.writeScenario(buffer, scenario, rule: rule);
       }
@@ -102,6 +102,13 @@ class TestFileBuilder {
     return ScenarioSettings.of(feature, rule, scenario, widgetTestsByDefault: widgetTestsByDefault).isUnitTest;
   }
 
+  /// The Dart literal for the test or group called [name].
+  ///
+  /// End-to-end names lose their `#`: Android identifies a test as
+  /// `class#method`, so Gradle cuts the name there, merges the rows of an
+  /// outline into one test and reports success when one of them fails.
+  String nameLiteral(String name) => (harnessOnly ? name.replaceAll('#', '') : name).toDartStringLiteral;
+
   Iterable<({Rule? rule, Scenario scenario})> _scenarios(Feature feature) => [
     for (final s in feature.scenarios) (rule: null, scenario: s),
     for (final r in feature.rules)
@@ -127,7 +134,7 @@ class _TestWriter {
       return;
     }
     final columns = columnTypes(scenario.examples);
-    buffer.writeln('  group(${scenario.name.toDartStringLiteral}, () {');
+    buffer.writeln('  group(${builder.nameLiteral(scenario.name)}, () {');
     for (final table in scenario.examples) {
       for (var i = 0; i < table.rows.length; i++) {
         final row = table.rows[i];
@@ -139,7 +146,7 @@ class _TestWriter {
     buffer.writeln('  });');
   }
 
-  /// `Small orders #1 (item: apple, quantity: 1)`.
+  /// `Small orders #1 (item: apple, quantity: 1)`; end-to-end tests drop the `#`.
   String _rowName(ExamplesTable table, int index) {
     final label = table.name.isEmpty ? 'Example' : table.name;
     final values = table.rows[index].entries.map((e) => '${e.key}: ${e.value}').join(', ');
@@ -154,7 +161,7 @@ class _TestWriter {
     bool skip,
     void Function() writeBody,
   ) {
-    final literal = name.toDartStringLiteral;
+    final literal = builder.nameLiteral(name);
     final harness = builder.harness;
     final field = harness.testerField;
     if (unitTest) {
