@@ -78,7 +78,8 @@ jobs:
           git diff --exit-code -- test patrol_test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example_patrol/ and commit." && exit 1)
 
       - name: Analyze
-        run: flutter analyze
+        # Infos include deprecations that appear with each new stable Flutter.
+        run: flutter analyze --no-fatal-infos
 
       - name: Run widget tests
         run: flutter test
