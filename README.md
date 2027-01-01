@@ -17,6 +17,7 @@ Write Flutter tests as Gherkin scenarios in plain English. BDD Flutter generates
 - **Your code is never overwritten.** Generated tests and your steps file are separate
 - **Steps shared across features are written once**, in a mixin every feature can use
 - `@Before` / `@After` hooks, one test per Scenario Outline row with fresh state
+- **End-to-end tests** on a device, with [`integration_test`](#with-integration_test) or [Patrol](#with-patrol), from the same kind of features and steps
 - Widget tests and unit tests, `@skip`, and Gherkin tags passed to `dart test --tags`
 - Generated code is run through `dart format`
 
@@ -290,68 +291,247 @@ class LoginSteps {
 }
 ```
 
-### End-to-end tests (integration_test, Patrol)
+## End-to-End Tests
 
-Features in a separate directory can be generated as end-to-end tests that run on a device.
+Scenarios can also run against your real app on a device, with Flutter's [`integration_test`](https://docs.flutter.dev/testing/integration-tests) or with [Patrol](https://pub.dev/packages/patrol). You write features and steps the same way; they live in their own directory, and one setting tells `build` which kind of test to generate.
 
-**Flutter's `integration_test`.** Add `integration_test: sdk: flutter` to your dev dependencies, then:
+| | `integration_test` | Patrol |
+| --- | --- | --- |
+| Use it for | Flows inside your app | Flows that also leave the app: permissions, notifications, Home button |
+| Native setup | None | Yes, see Patrol's docs |
+| Features go in | `integration_test/` | `patrol_test/` |
+| Steps class gets | `WidgetTester tester` | `PatrolIntegrationTester $` |
+| Run with | `flutter test integration_test` | `patrol test` |
+
+A project uses one of the two. Both need `steps_mode: expressions`, the default.
+
+### With integration_test
+
+1. Add the package, which ships with Flutter:
+
+```yaml
+# pubspec.yaml
+dev_dependencies:
+  bdd_flutter: ^3.1.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+```
+
+2. Turn it on:
 
 ```yaml
 # .bdd_flutter/config.yaml
 e2e:
-  preset: integration_test   # dir defaults to integration_test/
+  preset: integration_test
 ```
 
-`build` scans `integration_test/` too. Its tests are `testWidgets` like widget tests, with the binding set up first, and steps classes keep `late WidgetTester tester;`:
+3. Create `integration_test/login/login.feature`:
+
+```gherkin
+Feature: Login
+  Background:
+    Given the app is running
+
+  Scenario Outline: Log in
+    When I log in as "<user>"
+    Then I see "Welcome, <user>!"
+
+    Examples:
+      | user |
+      | ann  |
+      | bob  |
+```
+
+4. Run `dart run bdd_flutter build`. It creates `integration_test/login/login_steps.dart` and lists the missing steps. Write them, starting your real app in the first one:
 
 ```dart
-// integration_test/login/login.bdd_test.dart (generated)
+// integration_test/login/login_steps.dart
+import 'package:bdd_flutter/bdd_flutter.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/main.dart' as app;
+
+class LoginSteps {
+  late WidgetTester tester;
+
+  @Given('the app is running')
+  Future<void> theAppIsRunning() async {
+    app.main();
+    await tester.pumpAndSettle();
+  }
+
+  @When('I log in as {string}')
+  Future<void> iLogInAs(String user) async {
+    await tester.enterText(find.byKey(const Key('email')), user);
+    await tester.tap(find.byKey(const Key('login')));
+    await tester.pumpAndSettle();
+  }
+
+  @Then('I see {string}')
+  Future<void> iSee(String text) async => expect(find.text(text), findsOneWidget);
+}
+```
+
+`pumpAndSettle` only waits while something is animating. After work that shows no animation, such as a request without a spinner, wait for it first, e.g. `await tester.pump(const Duration(seconds: 1))`.
+
+5. Run `build` again, then the tests on a device, simulator or emulator:
+
+```bash
+dart run bdd_flutter build
+flutter test integration_test -d <device>
+```
+
+The generated `login.bdd_test.dart` sets up the integration binding for you:
+
+```dart
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('Login', () {
-    testWidgets('Valid user', (tester) async {
-      final steps = LoginSteps()..tester = tester;
-      ...
+    group('Log in', () {
+      testWidgets('Example 1 (user: ann)', (tester) async {
+        final steps = LoginSteps()..tester = tester;
+        ...
 ```
 
-Run them with `flutter test integration_test`.
+[`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) has a working `integration_test/login_journey`.
 
-**[Patrol](https://pub.dev/packages/patrol).** Add Patrol to your app as its docs describe, then:
+### With Patrol
+
+1. Add Patrol and do its native setup for Android and iOS, as [its docs](https://patrol.leancode.co) describe:
+
+```yaml
+# pubspec.yaml
+dev_dependencies:
+  bdd_flutter: ^3.1.0
+  flutter_test:
+    sdk: flutter
+  patrol: ^4.12.0
+
+patrol:
+  app_name: My App
+  android:
+    package_name: com.example.my_app
+  ios:
+    bundle_id: com.example.myApp
+```
+
+```bash
+dart pub global activate patrol_cli
+```
+
+2. Turn it on:
 
 ```yaml
 # .bdd_flutter/config.yaml
 e2e:
-  preset: patrol        # dir defaults to patrol_test/
+  preset: patrol
 ```
 
-`build` scans `patrol_test/` too and writes every scenario there as a `patrolTest`. The steps class holds the Patrol tester in `$`:
+3. Create `patrol_test/login/login.feature`. Use the feature from the `integration_test` guide, and add a scenario only a native test can run:
+
+```gherkin
+  Scenario: The app survives going to the background
+    When I leave the app and come back
+    Then I see "Login"
+```
+
+4. Run `dart run bdd_flutter build`, then write the steps in `patrol_test/login/login_steps.dart`. The Patrol tester is in `$`:
 
 ```dart
 // patrol_test/login/login_steps.dart
-class LoginSteps with SharedSteps {
+import 'package:bdd_flutter/bdd_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/main.dart';
+import 'package:patrol/patrol.dart';
+
+class LoginSteps {
   late PatrolIntegrationTester $;
 
-  @override
-  WidgetTester get tester => $.tester; // lets SharedSteps written for widget tests run here
+  @Given('the app is running')
+  Future<void> theAppIsRunning() => $.pumpWidgetAndSettle(const App());
 
   @When('I log in as {string}')
   Future<void> iLogInAs(String user) async {
     await $(#email).enterText(user);
     await $(#login).tap();
   }
-}
 
-// patrol_test/login/login.bdd_test.dart (generated)
-patrolTest('Valid user', ($) async {
-  final steps = LoginSteps()..$ = $;
-  await steps.iLogInAs('ann');
-});
+  @When('I leave the app and come back')
+  Future<void> iLeaveTheAppAndComeBack() async {
+    await $.platform.mobile.pressHome();
+    await $.platform.mobile.openApp();
+  }
+
+  @Then('I see {string}')
+  Future<void> iSee(String text) async => expect($(text), findsOneWidget);
+}
 ```
 
-Run them with `patrol test`. [`example_patrol/`](https://github.com/samderlust/bdd_flutter/tree/main/example_patrol) is a working Android app with this setup. Steps in `test/shared_steps.dart` are shared with end-to-end features, and `build` checks unused and ambiguous steps across both directories. `@unitTest` and `@widgetTest` are ignored in end-to-end features. Their test names leave out `#` (`Example 1`, not `Example #1`): Android cuts a test's name there and would report a failed row as passed. End-to-end tests need `steps_mode: expressions`.
+5. Run `build` again, then the tests:
 
-Another harness can be described instead of a preset:
+```bash
+dart run bdd_flutter build
+patrol test -d <device>
+```
+
+The generated tests are `patrolTest`s:
+
+```dart
+patrolTest('Example 1 (user: ann)', ($) async {
+  final steps = LoginSteps()..$ = $;
+  ...
+```
+
+[`example_patrol/`](https://github.com/samderlust/bdd_flutter/tree/main/example_patrol) is a working Android app with the native setup done.
+
+### Sharing steps with widget tests
+
+`test/shared_steps.dart` serves end-to-end features too; there is no second file in the end-to-end directory. Write shared steps against `WidgetTester get tester;` and they run in both:
+
+```dart
+// test/shared_steps.dart (yours)
+mixin SharedSteps {
+  WidgetTester get tester;
+
+  @Then('I see {string}')
+  Future<void> iSee(String text) async => expect(find.text(text), findsOneWidget);
+}
+```
+
+With `integration_test`, `late WidgetTester tester;` is all the steps class needs. With Patrol, it passes on the tester inside `$`:
+
+```dart
+class LoginSteps with SharedSteps {
+  late PatrolIntegrationTester $;
+
+  @override
+  WidgetTester get tester => $.tester;
+}
+```
+
+When `shared_steps.dart` exists before the steps file, `build` writes this for you.
+
+### Good to know
+
+- `build` covers both directories in one run, and checks for unused and ambiguous steps across them.
+- `dart run bdd_flutter test` runs only the tests in `test_dir`. Run end-to-end tests with the commands above.
+- Every scenario in the end-to-end directory is an end-to-end test: `@unitTest` and `@widgetTest` are ignored there. `@skip` and other tags work as usual.
+- End-to-end test names leave out `#` (`Example 1`, not `Example #1`): Android cuts a test's name there and would report a failed row as passed.
+
+### Other settings
+
+Keys next to a preset override it, e.g. to use another directory:
+
+```yaml
+e2e:
+  preset: integration_test
+  dir: e2e/
+```
+
+Another test harness can be described instead of a preset:
 
 ```yaml
 e2e:
@@ -366,8 +546,6 @@ e2e:
   main_imports:                      # optional: imports main_setup needs
     - package:my_e2e/setup.dart
 ```
-
-Keys given next to a preset override it, e.g. `preset: integration_test` with `dir: e2e/`.
 
 ## Tags
 
@@ -427,7 +605,7 @@ steps_suffix: "Steps"
 #   contract: 2.x behaviour, a generated contract the steps class implements
 steps_mode: expressions
 
-# End-to-end tests, see "End-to-end tests"
+# End-to-end tests, see "End-to-End Tests"
 e2e:
   preset: integration_test   # or patrol
 ```
@@ -440,7 +618,7 @@ e2e:
 | `additional_imports` | List | `[]` | Imports added to new `_steps.dart` files |
 | `steps_suffix` | String | `Steps` | Suffix of the steps class name |
 | `steps_mode` | `expressions` or `contract` | `expressions` | `contract` keeps the 2.x generated contract; any other value is an error |
-| `e2e` | Map | none | End-to-end tests: `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
+| `e2e` | Map | none | [End-to-end tests](#end-to-end-tests): `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
 
 ## Commands
 
@@ -448,7 +626,7 @@ e2e:
 | --- | --- |
 | `build` | Rewrite the generated tests for every feature, create missing steps files, and list undefined steps and other problems |
 | `migrate` | Move a 2.x project (or a 1.x one) to expressions (see below) |
-| `test` | Run all tests with a Feature/Scenario report |
+| `test` | Run the tests in `test_dir` with a Feature/Scenario report |
 
 ## Upgrading from 2.x
 
