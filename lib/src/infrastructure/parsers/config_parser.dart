@@ -45,9 +45,15 @@ class ConfigParser {
     if (e2e != null && stepsMode == StepsMode.contract) {
       throw const FormatException('e2e tests need steps_mode: expressions.');
     }
+    final testDir = yaml['test_dir'] as String? ?? 'test/';
+    if (e2e != null && e2e.covers(testDir)) {
+      throw FormatException(
+        'e2e.dir "${e2e.dir}" contains test_dir "$testDir", so every test would be end-to-end; use another directory.',
+      );
+    }
     return BDDConfig(
       e2e: e2e,
-      testDir: yaml['test_dir'] as String? ?? 'test/',
+      testDir: testDir,
       generateWidgetTests: yaml['generate_widget_tests'] as bool? ?? true,
       ignoreFeatures: _parseStringList(yaml['ignore_features']),
       additionalImports: _parseStringList(yaml['additional_imports']),
@@ -70,7 +76,7 @@ class ConfigParser {
       throw FormatException('Unknown e2e preset "$presetName"; known: ${E2EConfig.presets.keys.join(', ')}.');
     }
     final preset = presetConfig?.harness;
-    String? read(String key, String? fallback) => value[key]?.toString() ?? fallback;
+    String? read(String key, String? fallback) => _e2eString(key, value[key]) ?? fallback;
     final dir = read('dir', presetConfig?.dir);
     final testFunction = read('test_function', preset?.testFunction);
     final testerType = read('tester_type', preset?.testerType);
@@ -88,13 +94,27 @@ class ConfigParser {
       importUri: importUri,
       widgetTesterExpression: read('widget_tester', preset?.widgetTesterExpression),
       mainSetUp: value.containsKey('main_setup')
-          ? _parseStringList(value['main_setup'])
+          ? _e2eStringList('main_setup', value['main_setup'])
           : preset?.mainSetUp ?? const [],
       mainImports: value.containsKey('main_imports')
-          ? _parseStringList(value['main_imports'])
+          ? _e2eStringList('main_imports', value['main_imports'])
           : preset?.mainImports ?? const [],
     );
     return E2EConfig(dir: dir, harness: harness);
+  }
+
+  /// [value] as text, or null when it is not set; anything else would end up
+  /// in generated code or match no directory.
+  String? _e2eString(String key, dynamic value) {
+    if (value == null) return null;
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    throw FormatException('e2e.$key must be non-empty text, not "$value".');
+  }
+
+  List<String> _e2eStringList(String key, dynamic value) {
+    if (value == null) return const [];
+    if (value is! YamlList) throw FormatException('e2e.$key must be a list.');
+    return [for (final item in value) _e2eString(key, item) ?? (throw FormatException('e2e.$key has an empty item.'))];
   }
 
   List<String> _parseStringList(dynamic value) {

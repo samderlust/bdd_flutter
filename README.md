@@ -523,7 +523,7 @@ When `shared_steps.dart` exists before the steps file, `build` writes this for y
 
 ### Other settings
 
-Keys next to a preset override it, e.g. to use another directory:
+Keys next to a preset override it, e.g. to use another directory. It can be inside `test_dir`, but not the same directory or a parent of it. Plain `flutter test` also picks up tests inside `test/`, so a separate directory is usually better:
 
 ```yaml
 e2e:
@@ -546,6 +546,8 @@ e2e:
   main_imports:                      # optional: imports main_setup needs
     - package:my_e2e/setup.dart
 ```
+
+`import` and `main_imports` are copied into every generated test, so use `package:` URIs; a relative path would only work from some directories.
 
 ## Tags
 

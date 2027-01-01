@@ -3,6 +3,7 @@ import 'dart:io';
 import '../../domain/config.dart';
 import '../../domain/feature.dart';
 import '../../domain/feature_files.dart';
+import '../../domain/normalize_path.dart';
 import '../../domain/shared_files.dart';
 import '../../domain/steps_mode.dart';
 import '../../infrastructure/builders/catalog_step_calls.dart';
@@ -63,6 +64,7 @@ class BDDController {
     if (featurePaths == null) return 0;
 
     final report = BuildReport();
+    _warnMissingE2EDir(config, report);
     final features = await parseFeatures(featurePaths, config, report);
     if (config.stepsMode == StepsMode.expressions) {
       await _expressionsBuild.run(features, config, report, (path, content, {created = false}) {
@@ -74,6 +76,13 @@ class BDDController {
     await _formatter.formatFiles(report.writtenFiles);
     report.printSummary();
     return report.failed;
+  }
+
+  /// Without this, a typo in `e2e: dir:` would generate nothing unnoticed.
+  void _warnMissingE2EDir(BDDConfig config, BuildReport report) {
+    final dir = config.e2e?.dir;
+    if (dir == null || Directory(dir).existsSync()) return;
+    report.addWarnings(['e2e directory "$dir" not found, so no end-to-end tests were generated.']);
   }
 
   /// `build` for `steps_mode: contract`, the 2.x pipeline.
@@ -105,10 +114,15 @@ class BDDController {
       stdout.writeln('Directory "${config.featureDirs.join('" or "')}" not found.');
       return null;
     }
-    final paths = [
-      for (final dir in dirs)
-        ...Directory(dir).listSync(recursive: true).map((f) => f.path).where((p) => p.endsWith('.feature')),
-    ]..sort();
+    // Keyed by normalized path: e2e.dir may lie inside test_dir.
+    final unique = <String, String>{};
+    for (final dir in dirs) {
+      final found = Directory(dir).listSync(recursive: true).map((f) => f.path);
+      for (final path in found.where((p) => p.endsWith('.feature'))) {
+        unique.putIfAbsent(normalizePath(path), () => path);
+      }
+    }
+    final paths = unique.values.toList()..sort();
     if (paths.isEmpty) {
       stdout.writeln('No .feature files found in "${dirs.join('" or "')}".');
       return null;

@@ -1,3 +1,4 @@
+import 'normalize_path.dart';
 import 'test_harness.dart';
 
 /// End-to-end tests: features in [dir] are generated with [harness]
@@ -21,10 +22,13 @@ class E2EConfig {
     'integration_test': E2EConfig(dir: 'integration_test/', harness: TestHarness.integrationTest),
   };
 
-  String get _directory => _normalize(dir).replaceFirst(RegExp(r'/+$'), '');
+  /// Whether [path] lies in [dir].
+  bool contains(String path) {
+    final directory = normalizePath(dir);
+    return directory.isEmpty || normalizePath(path).startsWith('$directory/');
+  }
 
-  /// Whether the feature at [path] lies in [dir].
-  bool contains(String path) => _normalize(path).startsWith('$_directory/');
-
-  static String _normalize(String path) => path.replaceAll(r'\', '/').replaceFirst(RegExp(r'^\./'), '');
+  /// Whether every feature in [testDir] would be an end-to-end test, because
+  /// [dir] is that directory or a parent of it.
+  bool covers(String testDir) => normalizePath(testDir) == normalizePath(dir) || contains(testDir);
 }

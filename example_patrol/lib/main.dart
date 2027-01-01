@@ -14,6 +14,12 @@ class _AppState extends State<App> {
   String? _user;
 
   @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
     home: Scaffold(
       body: SafeArea(

@@ -180,7 +180,7 @@ e2e:
   main_setup:
     - setUpE2e();
   main_imports:
-    - e2e_setup.dart
+    - package:my_app/e2e_setup.dart
 ''');
 
         // Act
@@ -189,7 +189,7 @@ e2e:
         // Assert
         expect(e2e.dir, 'e2e/');
         expect(e2e.harness.mainSetUp, ['setUpE2e();']);
-        expect(e2e.harness.mainImports, ['e2e_setup.dart']);
+        expect(e2e.harness.mainImports, ['package:my_app/e2e_setup.dart']);
       });
 
       test('reads a custom harness', () async {
@@ -221,6 +221,38 @@ e2e:
       test('rejects a custom harness with missing keys', () async {
         await writeConfig('e2e:\n  dir: e2e/\n  test_function: myE2eTest\n');
         await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+      });
+
+      for (final (name, line) in [
+        ('an empty dir', 'dir: ""'),
+        ('a blank test_function', 'test_function: "  "'),
+        ('a list as dir', 'dir: [patrol_test, other]'),
+        ('a map as import', 'import: {a: b}'),
+        ('main_setup that is not a list', 'main_setup: init();'),
+        ('an empty main_imports item', 'main_imports: [""]'),
+        ('a missing main_imports item', 'main_imports: [~]'),
+      ]) {
+        test('rejects $name', () async {
+          await writeConfig('e2e:\n  preset: patrol\n  $line\n');
+          await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+        });
+      }
+
+      for (final (testDir, e2eDir) in [
+        ('test/', 'test/'),
+        ('test/', './test'),
+        ('test/unit/', 'test/'),
+        ('test/', '.'),
+      ]) {
+        test('rejects dir $e2eDir, which contains test_dir $testDir', () async {
+          await writeConfig('test_dir: $testDir\ne2e:\n  preset: patrol\n  dir: $e2eDir\n');
+          await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+        });
+      }
+
+      test('accepts a dir inside test_dir', () async {
+        await writeConfig('e2e:\n  preset: patrol\n  dir: test/e2e/\n');
+        expect((await parserInDir().loadConfig()).e2e!.dir, 'test/e2e/');
       });
 
       test('rejects e2e with steps_mode: contract', () async {

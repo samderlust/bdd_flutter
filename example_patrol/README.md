@@ -13,3 +13,5 @@ dart run bdd_flutter build                      # regenerate the tests of both d
 flutter test                                    # widget tests
 dart run patrol_cli:main test -d <android-device>   # Patrol tests, on a device or emulator
 ```
+
+`patrol_cli` is a dev dependency here, so its version is fixed with the project's. With a global install (`dart pub global activate patrol_cli`), the command is `patrol test -d <android-device>`.
