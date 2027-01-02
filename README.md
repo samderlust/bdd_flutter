@@ -398,7 +398,7 @@ void main() {
         ...
 ```
 
-[`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) has a working `integration_test/login_journey`.
+[`example/`](https://github.com/samderlust/bdd_flutter/tree/v3.1.0-dev.1/example) has a working `integration_test/login_journey`.
 
 ### With Patrol
 
@@ -489,7 +489,7 @@ patrolTest('Example 1 (user: ann)', ($) async {
   ...
 ```
 
-[`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) has a working `patrol_test/login_session`, with Patrol's native setup for Android in `android/app/build.gradle.kts` and `android/app/src/androidTest`.
+[`example/`](https://github.com/samderlust/bdd_flutter/tree/v3.1.0-dev.1/example) has a working `patrol_test/login_session`, with Patrol's native setup for Android in `android/app/build.gradle.kts` and `android/app/src/androidTest`.
 
 ### Using both
 
@@ -502,7 +502,7 @@ e2e:
   - preset: patrol             # patrol_test/
 ```
 
-One `build` generates the tests of every directory. The directories must not overlap. [`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) is set up this way.
+One `build` generates the tests of every directory. The directories must not overlap. [`example/`](https://github.com/samderlust/bdd_flutter/tree/v3.1.0-dev.1/example) is set up this way.
 
 ### Running in CI
 

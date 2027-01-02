@@ -17,4 +17,4 @@ dart run patrol_cli:main test -d <android-device>   # Patrol, on an Android devi
 
 `patrol_cli` is a dev dependency here, so its version is fixed with the project's. With a global install (`dart pub global activate patrol_cli`), the command is `patrol test -d <android-device>`.
 
-Patrol needs native setup, done here for Android only: see [`android/app/build.gradle.kts`](https://github.com/samderlust/bdd_flutter/blob/main/example/android/app/build.gradle.kts) and [`android/app/src/androidTest`](https://github.com/samderlust/bdd_flutter/tree/main/example/android/app/src/androidTest). For iOS, see [Patrol's docs](https://patrol.leancode.co).
+Patrol needs native setup, done here for Android only: see [`android/app/build.gradle.kts`](https://github.com/samderlust/bdd_flutter/blob/v3.1.0-dev.1/example/android/app/build.gradle.kts) and [`android/app/src/androidTest`](https://github.com/samderlust/bdd_flutter/tree/v3.1.0-dev.1/example/android/app/src/androidTest). For iOS, see [Patrol's docs](https://patrol.leancode.co).
