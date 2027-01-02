@@ -2,15 +2,19 @@ import 'package:yaml/yaml.dart';
 
 import '../../domain/e2e_config.dart';
 import '../../domain/test_harness.dart';
+import 'patrol_pubspec.dart';
 
 /// Reads the `e2e` section of the config: one setup, or a list of them.
 ///
 /// A setup is a `dir` and either a `preset` or the harness keys
 /// (`test_function`, `tester_type`, `tester_field`, `import`,
 /// `widget_tester`, `main_setup`, `main_imports`); keys given next to a
-/// preset override it.
+/// preset override it. Without a `dir`, the `patrol` preset uses Patrol's own
+/// `test_directory` from `pubspec.yaml`, so it is not repeated.
 class E2EConfigParser {
-  const E2EConfigParser();
+  final PatrolPubspec patrolPubspec;
+
+  const E2EConfigParser({this.patrolPubspec = const PatrolPubspec()});
 
   /// Parses [value], the YAML under `e2e`.
   ///
@@ -30,13 +34,28 @@ class E2EConfigParser {
       if (setup.covers(testDir)) {
         throw FormatException(
           'e2e.dir "${setup.dir}" contains test_dir "$testDir", so every test would be end-to-end; '
-          'use another directory.',
+          'use another directory.${_origin([setup])}',
         );
       }
       for (final other in setups.skip(index + 1).where(setup.overlaps)) {
-        throw FormatException('e2e directories "${setup.dir}" and "${other.dir}" overlap; use separate directories.');
+        throw FormatException(
+          'e2e directories "${setup.dir}" and "${other.dir}" overlap; use separate directories.'
+          '${_origin([setup, other])}',
+        );
       }
     }
+  }
+
+  /// Where a Patrol directory the user did not write in the config is from.
+  String _origin(List<E2EConfig> setups) {
+    final directory = patrolPubspec.testDirectory;
+    final isUsed = setups.any((s) => s.preset == E2EConfig.patrolPreset && s.dir == directory);
+    return isUsed ? ' "$directory" is the `test_directory` under `patrol:` in pubspec.yaml.' : '';
+  }
+
+  String? _defaultDir(E2EConfig? preset) {
+    final patrolDir = preset?.preset == E2EConfig.patrolPreset ? patrolPubspec.testDirectory : null;
+    return patrolDir ?? preset?.dir;
   }
 
   E2EConfig _parseSetup(dynamic value) {
@@ -44,7 +63,7 @@ class E2EConfigParser {
       throw const FormatException('e2e must be a map with dir and preset, or a list of such maps.');
     }
     final preset = _preset(value['preset']);
-    final dir = _string(value, 'dir') ?? preset?.dir;
+    final dir = _string(value, 'dir') ?? _defaultDir(preset);
     final harness = _harness(value, preset?.harness);
     if (dir == null || harness == null) {
       throw const FormatException(

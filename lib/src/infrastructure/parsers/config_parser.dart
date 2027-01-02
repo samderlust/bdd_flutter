@@ -5,6 +5,7 @@ import 'package:yaml/yaml.dart';
 import '../../domain/config.dart';
 import '../../domain/steps_mode.dart';
 import 'e2e_config_parser.dart';
+import 'patrol_pubspec.dart';
 
 /// Reads configuration from `.bdd_flutter/config.yaml`.
 ///
@@ -16,7 +17,11 @@ class ConfigParser {
 
   final String configFile;
 
-  ConfigParser({String? configFile}) : configFile = configFile ?? defaultConfigFile;
+  final PatrolPubspec _patrolPubspec;
+
+  ConfigParser({String? configFile, PatrolPubspec patrolPubspec = const PatrolPubspec()})
+    : configFile = configFile ?? defaultConfigFile,
+      _patrolPubspec = patrolPubspec;
 
   /// Loads the config file and returns a [BDDConfig].
   ///
@@ -41,7 +46,7 @@ class ConfigParser {
 
     final stepsMode = StepsMode.parse(yaml['steps_mode']?.toString());
     final testDir = yaml['test_dir'] as String? ?? 'test/';
-    final e2e = const E2EConfigParser().parse(yaml['e2e'], testDir: testDir);
+    final e2e = E2EConfigParser(patrolPubspec: _patrolPubspec).parse(yaml['e2e'], testDir: testDir);
     if (e2e.isNotEmpty && stepsMode == StepsMode.contract) {
       throw const FormatException('e2e tests need steps_mode: expressions.');
     }

@@ -3,7 +3,7 @@
 ### Features
 
 - End-to-end tests: `e2e: preset: integration_test` in `.bdd_flutter/config.yaml` generates the features in `integration_test/` as `testWidgets` with `IntegrationTestWidgetsFlutterBinding.ensureInitialized()` at the top of `main()`
-- `e2e: preset: patrol` generates the features in `patrol_test/` as `patrolTest`s, and their steps class holds the Patrol tester in `$`. Shared steps work in every directory; a Patrol steps class gives them `tester` with `WidgetTester get tester => $.tester;`
+- `e2e: preset: patrol` generates the features in `patrol_test/`, or in the `test_directory` set for Patrol in `pubspec.yaml`, as `patrolTest`s, and their steps class holds the Patrol tester in `$`. Shared steps work in every directory; a Patrol steps class gives them `tester` with `WidgetTester get tester => $.tester;`
 - Other harnesses can be described with `test_function`, `tester_type`, `tester_field`, `import`, `widget_tester`, `main_setup` and `main_imports`
 - `e2e` also takes a list, so a project can have both `integration_test` and Patrol features, each in its own directory
 - `build` warns when an end-to-end directory does not exist, or is one that `flutter test` or `patrol test` would not run as end-to-end tests

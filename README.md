@@ -299,7 +299,7 @@ Scenarios can also run against your real app on a device, with Flutter's [`integ
 | --- | --- | --- |
 | Use it for | Flows inside your app | Flows that also leave the app: permissions, notifications, Home button |
 | Native setup | None | Yes, see Patrol's docs |
-| Features go in | `integration_test/` | `patrol_test/` |
+| Features go in | `integration_test/` | `patrol_test/`, or Patrol's `test_directory` |
 | Steps class gets | `WidgetTester tester` | `PatrolIntegrationTester $` |
 | Run with | `flutter test integration_test` | `patrol test` |
 
@@ -566,23 +566,18 @@ When `shared_steps.dart` exists before the steps file, `build` writes this for y
 
 ### Other settings
 
-`dir` changes the directory of a preset. `build` accepts any directory that does not contain `test_dir`, but the tool that runs the tests has rules of its own, and `build` warns when they are not met:
+To keep end-to-end features in another directory:
 
-- **`integration_test`** tests must stay in `integration_test/` or a subdirectory, such as `dir: integration_test/flows/`. Flutter runs tests anywhere else as widget tests on your computer, not on the device.
-- **Patrol** tests can be anywhere, if `pubspec.yaml` names the same directory:
-
-```yaml
-# .bdd_flutter/config.yaml
-e2e:
-  preset: patrol
-  dir: e2e/
-```
+- **`integration_test`** tests must stay in `integration_test/` or a subdirectory, such as `dir: integration_test/flows/` next to the preset. Flutter runs tests anywhere else as widget tests on your computer, not on the device.
+- **Patrol** tests can be anywhere. Set [Patrol's own `test_directory`](https://patrol.leancode.co/documentation#configure-pubspec) and `build` follows it; no `dir` is needed:
 
 ```yaml
 # pubspec.yaml
 patrol:
   test_directory: e2e
 ```
+
+`build` warns when a `dir` is somewhere the tool that runs the tests would not look.
 
 Keep end-to-end tests out of `test/`, because plain `flutter test` runs everything in there.
 

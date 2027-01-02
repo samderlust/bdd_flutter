@@ -1,9 +1,8 @@
 import 'dart:io';
 
-import 'package:yaml/yaml.dart';
-
 import '../../domain/e2e_config.dart';
 import '../../domain/normalize_path.dart';
+import '../../infrastructure/parsers/patrol_pubspec.dart';
 
 /// Finds end-to-end directories whose tests would silently not run as meant:
 /// `flutter test` and `patrol test` each have their own rule for where
@@ -31,26 +30,14 @@ class E2EDirectoryCheck {
     _ => null,
   };
 
+  /// Only a `dir` in the config can differ: without one, the preset uses
+  /// `test_directory` itself.
   String? _patrolWarning(String dir) {
-    final testDirectory = _patrolTestDirectory();
-    if (testDirectory == null || _isWithin(dir, testDirectory)) return null;
+    final pubspec = PatrolPubspec('$_root/pubspec.yaml');
+    final testDirectory = pubspec.testDirectory ?? 'patrol_test';
+    if (!pubspec.exists || _isWithin(dir, testDirectory)) return null;
     return 'e2e directory "$dir" is outside "$testDirectory", where `patrol test` looks for tests; '
-        'set `test_directory: ${normalizePath(dir)}` under `patrol:` in pubspec.yaml.';
-  }
-
-  /// Patrol's `test_directory`, or its default; `null` without a readable
-  /// `pubspec.yaml`.
-  String? _patrolTestDirectory() {
-    final pubspec = File('$_root/pubspec.yaml');
-    if (!pubspec.existsSync()) return null;
-    try {
-      final yaml = loadYaml(pubspec.readAsStringSync());
-      final patrol = yaml is YamlMap ? yaml['patrol'] : null;
-      final directory = patrol is YamlMap ? patrol['test_directory'] : null;
-      return directory is String ? directory : 'patrol_test';
-    } on YamlException {
-      return null;
-    }
+        'set `test_directory: ${normalizePath(dir)}` under `patrol:` in pubspec.yaml and leave out `dir`.';
   }
 
   bool _isWithin(String dir, String parent) => '${_absolute(dir)}/'.startsWith('${_absolute(parent)}/');

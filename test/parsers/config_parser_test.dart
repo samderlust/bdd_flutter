@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bdd_flutter/src/domain/steps_mode.dart';
 import 'package:bdd_flutter/src/domain/test_harness.dart';
 import 'package:bdd_flutter/src/infrastructure/parsers/config_parser.dart';
+import 'package:bdd_flutter/src/infrastructure/parsers/patrol_pubspec.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -17,7 +18,10 @@ void main() {
   });
 
   ConfigParser parserInDir() {
-    return ConfigParser(configFile: '${tempDir.path}/.bdd_flutter/config.yaml');
+    return ConfigParser(
+      configFile: '${tempDir.path}/.bdd_flutter/config.yaml',
+      patrolPubspec: PatrolPubspec('${tempDir.path}/pubspec.yaml'),
+    );
   }
 
   group('ConfigParser', () {
@@ -154,6 +158,49 @@ scenario_suffix: "Steps"
         expect(config.e2e.single.harness.testFunction, 'patrolTest');
         expect(config.e2e.single.harness.testerField, r'$');
         expect(config.featureDirs, ['test/', 'patrol_test/']);
+      });
+
+      group('with test_directory in pubspec.yaml', () {
+        void writePubspec(String directory) {
+          File(
+            '${tempDir.path}/pubspec.yaml',
+          ).writeAsStringSync('name: app\npatrol:\n  app_name: App\n  test_directory: $directory\n');
+        }
+
+        test('uses it for the patrol preset', () async {
+          writePubspec('e2e');
+          await writeConfig('e2e:\n  preset: patrol\n');
+          expect((await parserInDir().loadConfig()).e2e.single.dir, 'e2e');
+        });
+
+        test('prefers dir from the config', () async {
+          writePubspec('e2e');
+          await writeConfig('e2e:\n  preset: patrol\n  dir: e2e/features/\n');
+          expect((await parserInDir().loadConfig()).e2e.single.dir, 'e2e/features/');
+        });
+
+        test('leaves the integration_test preset alone', () async {
+          writePubspec('e2e');
+          await writeConfig('e2e:\n  preset: integration_test\n');
+          expect((await parserInDir().loadConfig()).e2e.single.dir, 'integration_test/');
+        });
+
+        test('says where the directory is from when it overlaps another setup', () async {
+          writePubspec('integration_test');
+          await writeConfig('e2e:\n  - preset: integration_test\n  - preset: patrol\n');
+          await expectLater(
+            parserInDir().loadConfig(),
+            throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('in pubspec.yaml'))),
+          );
+        });
+
+        test('falls back to patrol_test/ when it is blank or the pubspec is broken', () async {
+          await writeConfig('e2e:\n  preset: patrol\n');
+          writePubspec('""');
+          expect((await parserInDir().loadConfig()).e2e.single.dir, 'patrol_test/');
+          File('${tempDir.path}/pubspec.yaml').writeAsStringSync('patrol: [');
+          expect((await parserInDir().loadConfig()).e2e.single.dir, 'patrol_test/');
+        });
       });
 
       test('reads the integration_test preset', () async {
