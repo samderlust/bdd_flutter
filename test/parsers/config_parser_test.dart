@@ -138,8 +138,8 @@ scenario_suffix: "Steps"
         File('${tempDir.path}/.bdd_flutter/config.yaml').writeAsStringSync(yaml);
       }
 
-      test('is null when absent', () async {
-        expect((await parserInDir().loadConfig()).e2e, isNull);
+      test('is empty when absent', () async {
+        expect((await parserInDir().loadConfig()).e2e, isEmpty);
       });
 
       test('reads the patrol preset with its default dir', () async {
@@ -150,9 +150,9 @@ scenario_suffix: "Steps"
         final config = await parserInDir().loadConfig();
 
         // Assert
-        expect(config.e2e!.dir, 'patrol_test/');
-        expect(config.e2e!.harness.testFunction, 'patrolTest');
-        expect(config.e2e!.harness.testerField, r'$');
+        expect(config.e2e.single.dir, 'patrol_test/');
+        expect(config.e2e.single.harness.testFunction, 'patrolTest');
+        expect(config.e2e.single.harness.testerField, r'$');
         expect(config.featureDirs, ['test/', 'patrol_test/']);
       });
 
@@ -161,7 +161,7 @@ scenario_suffix: "Steps"
         await writeConfig('e2e:\n  preset: integration_test\n');
 
         // Act
-        final e2e = (await parserInDir().loadConfig()).e2e!;
+        final e2e = (await parserInDir().loadConfig()).e2e.single;
 
         // Assert
         expect(e2e.dir, 'integration_test/');
@@ -184,7 +184,7 @@ e2e:
 ''');
 
         // Act
-        final e2e = (await parserInDir().loadConfig()).e2e!;
+        final e2e = (await parserInDir().loadConfig()).e2e.single;
 
         // Assert
         expect(e2e.dir, 'e2e/');
@@ -204,7 +204,7 @@ e2e:
 ''');
 
         // Act
-        final harness = (await parserInDir().loadConfig()).e2e!.harness;
+        final harness = (await parserInDir().loadConfig()).e2e.single.harness;
 
         // Assert
         expect(harness.testFunction, 'myE2eTest');
@@ -250,9 +250,38 @@ e2e:
         });
       }
 
+      test('reads a list of setups, each with its own dir', () async {
+        // Arrange
+        await writeConfig('e2e:\n  - preset: integration_test\n  - preset: patrol\n    dir: e2e/\n');
+
+        // Act
+        final config = await parserInDir().loadConfig();
+
+        // Assert
+        expect(config.featureDirs, ['test/', 'integration_test/', 'e2e/']);
+        expect(config.e2eFor('integration_test/a.feature')!.harness.testFunction, 'testWidgets');
+        expect(config.e2eFor('e2e/a.feature')!.harness.testFunction, 'patrolTest');
+        expect(config.e2eFor('test/a.feature'), isNull);
+      });
+
+      for (final (name, yaml) in [
+        ('the same dir twice', 'e2e:\n  - preset: patrol\n  - preset: patrol\n'),
+        (
+          'a dir inside another',
+          'e2e:\n  - preset: patrol\n    dir: e2e/native\n  - preset: integration_test\n    dir: e2e/\n',
+        ),
+        ('a list item that is not a map', 'e2e:\n  - patrol\n'),
+        ('a list with steps_mode: contract', 'steps_mode: contract\ne2e:\n  - preset: patrol\n'),
+      ]) {
+        test('rejects $name', () async {
+          await writeConfig(yaml);
+          await expectLater(parserInDir().loadConfig(), throwsA(isA<FormatException>()));
+        });
+      }
+
       test('accepts a dir inside test_dir', () async {
         await writeConfig('e2e:\n  preset: patrol\n  dir: test/e2e/\n');
-        expect((await parserInDir().loadConfig()).e2e!.dir, 'test/e2e/');
+        expect((await parserInDir().loadConfig()).e2e.single.dir, 'test/e2e/');
       });
 
       test('rejects e2e with steps_mode: contract', () async {

@@ -57,7 +57,7 @@ void main() {
     final features = <Feature>[for (final p in featurePaths) await const FeatureParser().parseFeature(path(p))];
     final config = BDDConfig(
       testDir: path('test/'),
-      e2e: E2EConfig(dir: path(e2eDir), harness: harness),
+      e2e: [E2EConfig(dir: path(e2eDir), harness: harness)],
     );
     final report = BuildReport();
     await const ExpressionsBuild().run(features, config, report, (filePath, content, {created = false}) async {

@@ -1,4 +1,4 @@
-package com.example.example_patrol;
+package com.example.example;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;

@@ -17,6 +17,7 @@ import '../../infrastructure/parsers/feature_parse_exception.dart';
 import '../../infrastructure/parsers/feature_parser.dart';
 import '../../infrastructure/steps/steps_catalog.dart';
 import 'build_report.dart';
+import 'e2e_directory_check.dart';
 import 'expressions_build.dart';
 import 'shared_mixin.dart';
 import 'steps_file_check.dart';
@@ -38,6 +39,7 @@ class BDDController {
   final StepsStubBuilder _stubBuilder;
   final SharedStepsBuilder _sharedBuilder;
   final ExpressionsBuild _expressionsBuild;
+  final E2EDirectoryCheck _e2eDirectoryCheck;
 
   BDDController({
     FeatureParser? featureParser,
@@ -47,13 +49,15 @@ class BDDController {
     StepsStubBuilder stubBuilder = const StepsStubBuilder(),
     SharedStepsBuilder sharedBuilder = const SharedStepsBuilder(),
     ExpressionsBuild expressionsBuild = const ExpressionsBuild(),
+    E2EDirectoryCheck e2eDirectoryCheck = const E2EDirectoryCheck(),
   }) : _featureParser = featureParser ?? const FeatureParser(),
        _configParser = configParser ?? ConfigParser(),
        _formatter = formatter ?? const DartFormatCommand(),
        _contractBuilder = contractBuilder,
        _stubBuilder = stubBuilder,
        _sharedBuilder = sharedBuilder,
-       _expressionsBuild = expressionsBuild;
+       _expressionsBuild = expressionsBuild,
+       _e2eDirectoryCheck = e2eDirectoryCheck;
 
   /// Generates test files from every `.feature` file in the test directory.
   ///
@@ -64,7 +68,7 @@ class BDDController {
     if (featurePaths == null) return 0;
 
     final report = BuildReport();
-    _warnMissingE2EDir(config, report);
+    report.addWarnings(_e2eDirectoryCheck.warnings(config.e2e));
     final features = await parseFeatures(featurePaths, config, report);
     if (config.stepsMode == StepsMode.expressions) {
       await _expressionsBuild.run(features, config, report, (path, content, {created = false}) {
@@ -76,13 +80,6 @@ class BDDController {
     await _formatter.formatFiles(report.writtenFiles);
     report.printSummary();
     return report.failed;
-  }
-
-  /// Without this, a typo in `e2e: dir:` would generate nothing unnoticed.
-  void _warnMissingE2EDir(BDDConfig config, BuildReport report) {
-    final dir = config.e2e?.dir;
-    if (dir == null || Directory(dir).existsSync()) return;
-    report.addWarnings(['e2e directory "$dir" not found, so no end-to-end tests were generated.']);
   }
 
   /// `build` for `steps_mode: contract`, the 2.x pipeline.
@@ -114,7 +111,7 @@ class BDDController {
       stdout.writeln('Directory "${config.featureDirs.join('" or "')}" not found.');
       return null;
     }
-    // Keyed by normalized path: e2e.dir may lie inside test_dir.
+    // Keyed by normalized path: an e2e dir may lie inside test_dir.
     final unique = <String, String>{};
     for (final dir in dirs) {
       final found = Directory(dir).listSync(recursive: true).map((f) => f.path);

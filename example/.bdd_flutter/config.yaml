@@ -1,4 +1,5 @@
-# Features in integration_test/ are generated as end-to-end tests that run
-# the real app; everything in test/ stays widget and unit tests.
+# Features in these directories are generated as end-to-end tests that run the
+# real app; everything in test/ stays widget and unit tests.
 e2e:
-  preset: integration_test
+  - preset: integration_test   # integration_test/
+  - preset: patrol             # patrol_test/

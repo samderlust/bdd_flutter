@@ -118,8 +118,8 @@ class ExpressionsBuild {
   /// End-to-end features get their harness for every scenario; the others
   /// get `testWidgets` or `test`.
   TestFileBuilder _testBuilder(FeatureFiles files, BDDConfig config) {
-    final e2e = config.e2e;
-    if (e2e != null && e2e.contains(files.feature.path)) return TestFileBuilder.e2e(e2e.harness);
+    final e2e = config.e2eFor(files.feature.path);
+    if (e2e != null) return TestFileBuilder.e2e(e2e.harness);
     return TestFileBuilder(widgetTestsByDefault: config.generateWidgetTests);
   }
 

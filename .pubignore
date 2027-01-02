@@ -33,6 +33,3 @@ pubspec_overrides.yaml
 /example/macos/
 /example/linux/
 /example/web/
-
-# A second example app, for Patrol; see it on GitHub
-/example_patrol/

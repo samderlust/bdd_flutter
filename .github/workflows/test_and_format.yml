@@ -48,38 +48,12 @@ jobs:
 
       - name: Check generated files are committed
         run: |
-          git diff --exit-code -- test integration_test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example/ and commit." && exit 1)
-
-      - name: Run tests
-        run: flutter test
-
-  # Patrol tests need a device, so this analyzes them and runs the widget tests.
-  example_patrol:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: example_patrol
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Generate from .feature files
-        run: dart run bdd_flutter build
-
-      - name: Check generated files are committed
-        run: |
-          git diff --exit-code -- test patrol_test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example_patrol/ and commit." && exit 1)
+          git diff --exit-code -- test integration_test patrol_test || (echo "::error::Generated files are out of date. Run 'dart run bdd_flutter build' in example/ and commit." && exit 1)
 
       - name: Analyze
         # Infos include deprecations that appear with each new stable Flutter.
         run: flutter analyze --no-fatal-infos
 
-      - name: Run widget tests
+      # The integration_test and Patrol tests need a device.
+      - name: Run unit and widget tests
         run: flutter test

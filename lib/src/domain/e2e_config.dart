@@ -13,13 +13,24 @@ class E2EConfig {
   /// How each end-to-end test is declared.
   final TestHarness harness;
 
-  const E2EConfig({required this.dir, required this.harness});
+  /// The key in [presets] this setup started from, or `null` for a harness
+  /// described key by key.
+  final String? preset;
+
+  const E2EConfig({required this.dir, required this.harness, this.preset});
+
+  static const String patrolPreset = 'patrol';
+  static const String integrationTestPreset = 'integration_test';
 
   /// Known setups by name, for the config's `e2e: preset:`; `dir` and the
   /// harness keys given next to a preset override it.
   static const Map<String, E2EConfig> presets = {
-    'patrol': E2EConfig(dir: 'patrol_test/', harness: TestHarness.patrol),
-    'integration_test': E2EConfig(dir: 'integration_test/', harness: TestHarness.integrationTest),
+    patrolPreset: E2EConfig(dir: 'patrol_test/', harness: TestHarness.patrol, preset: patrolPreset),
+    integrationTestPreset: E2EConfig(
+      dir: 'integration_test/',
+      harness: TestHarness.integrationTest,
+      preset: integrationTestPreset,
+    ),
   };
 
   /// Whether [path] lies in [dir].
@@ -27,6 +38,9 @@ class E2EConfig {
     final directory = normalizePath(dir);
     return directory.isEmpty || normalizePath(path).startsWith('$directory/');
   }
+
+  /// Whether [other] and this setup would both claim some feature.
+  bool overlaps(E2EConfig other) => covers(other.dir) || other.covers(dir);
 
   /// Whether every feature in [testDir] would be an end-to-end test, because
   /// [dir] is that directory or a parent of it.

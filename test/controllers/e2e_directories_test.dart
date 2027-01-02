@@ -28,9 +28,9 @@ void main() {
       ..writeAsStringSync('Feature: $name\n  Scenario: First\n    Given a step\n');
   }
 
-  Future<String> build(String e2eDir) async {
+  Future<String> buildWith(String e2eYaml) async {
     final configFile = File('${tempDir.path}/config.yaml')
-      ..writeAsStringSync('test_dir: "${tempDir.path}/test/"\ne2e:\n  preset: patrol\n  dir: "$e2eDir"\n');
+      ..writeAsStringSync('test_dir: "${tempDir.path}/test/"\ne2e:\n$e2eYaml');
     final output = _RecordingStdout();
     await IOOverrides.runZoned(
       () => BDDController(
@@ -41,6 +41,8 @@ void main() {
     );
     return output.buffer.toString();
   }
+
+  Future<String> build(String e2eDir) => buildWith('  preset: patrol\n  dir: "$e2eDir"\n');
 
   group('e2e directories', () {
     for (final spelling in ['test/e2e/', './test/e2e', 'test//e2e/']) {
@@ -59,6 +61,30 @@ void main() {
         expect(File('${tempDir.path}/test/e2e/login/login.bdd_test.dart').readAsStringSync(), contains('patrolTest('));
       });
     }
+
+    test('builds widget, integration_test and Patrol features in one run', () async {
+      // Arrange
+      writeFeature('test/cart/cart.feature', 'Cart');
+      writeFeature('integration_test/login/login.feature', 'Login');
+      writeFeature('patrol_test/push/push.feature', 'Push');
+
+      // Act
+      final output = await buildWith(
+        '  - preset: integration_test\n    dir: "${tempDir.path}/integration_test/"\n'
+        '  - preset: patrol\n    dir: "${tempDir.path}/patrol_test/"\n',
+      );
+
+      // Assert
+      String read(String relative) => File('${tempDir.path}/$relative').readAsStringSync();
+      const binding = 'IntegrationTestWidgetsFlutterBinding';
+      expect(output, contains('Generated: 3'));
+      expect(read('test/cart/cart.bdd_test.dart'), allOf(contains('testWidgets('), isNot(contains(binding))));
+      expect(
+        read('integration_test/login/login.bdd_test.dart'),
+        allOf(contains('testWidgets('), contains(binding), isNot(contains('patrol'))),
+      );
+      expect(read('patrol_test/push/push.bdd_test.dart'), allOf(contains('patrolTest('), isNot(contains(binding))));
+    });
 
     test('warns when e2e.dir does not exist', () async {
       // Arrange

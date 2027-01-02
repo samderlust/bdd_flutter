@@ -293,7 +293,7 @@ class LoginSteps {
 
 ## End-to-End Tests
 
-Scenarios can also run against your real app on a device, with Flutter's [`integration_test`](https://docs.flutter.dev/testing/integration-tests) or with [Patrol](https://pub.dev/packages/patrol). You write features and steps the same way; they live in their own directory, and one setting tells `build` which kind of test to generate.
+Scenarios can also run against your real app on a device, with Flutter's [`integration_test`](https://docs.flutter.dev/testing/integration-tests) or with [Patrol](https://pub.dev/packages/patrol). You write features and steps the same way; they live in their own directory, and the `e2e` setting tells `build` which kind of test to generate there. Features in `test/` are not affected: they stay unit and widget tests.
 
 | | `integration_test` | Patrol |
 | --- | --- | --- |
@@ -303,7 +303,7 @@ Scenarios can also run against your real app on a device, with Flutter's [`integ
 | Steps class gets | `WidgetTester tester` | `PatrolIntegrationTester $` |
 | Run with | `flutter test integration_test` | `patrol test` |
 
-A project uses one of the two. Both need `steps_mode: expressions`, the default.
+Use one of them, or [both](#using-both). They need `steps_mode: expressions`, the default.
 
 ### With integration_test
 
@@ -485,11 +485,54 @@ patrolTest('Example 1 (user: ann)', ($) async {
   ...
 ```
 
-[`example_patrol/`](https://github.com/samderlust/bdd_flutter/tree/main/example_patrol) is a working Android app with the native setup done.
+[`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) has a working `patrol_test/login_session`, with Patrol's native setup for Android in `android/app/build.gradle.kts` and `android/app/src/androidTest`.
+
+### Using both
+
+Give `e2e` a list, for example to keep in-app flows on `integration_test` and use Patrol only where native actions are needed:
+
+```yaml
+# .bdd_flutter/config.yaml
+e2e:
+  - preset: integration_test   # integration_test/
+  - preset: patrol             # patrol_test/
+```
+
+One `build` generates the tests of every directory. The directories must not overlap. [`example/`](https://github.com/samderlust/bdd_flutter/tree/main/example) is set up this way.
+
+### Running in CI
+
+The `e2e` setting only matters to `build`. Which tests run depends on the command, so separate pipelines need no separate config:
+
+| Pipeline | Command | Runs | Device |
+| --- | --- | --- | --- |
+| Unit and widget | `flutter test` | `test/` | No |
+| `integration_test` | `flutter test integration_test -d <device>` | `integration_test/` | Yes |
+| Patrol | `patrol test -d <device>` | `patrol_test/` | Yes |
+
+For example, with GitHub Actions, unit and widget tests on every pull request:
+
+```yaml
+# .github/workflows/test.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+      - run: flutter pub get
+      - run: dart run bdd_flutter build
+      - run: flutter test
+```
+
+and a second workflow with its own trigger, such as a nightly `schedule`, whose last step runs the end-to-end command on an emulator, a simulator or a device farm.
+
+If you commit the generated files, `build` can be left out, or followed by `git diff --exit-code` to check that they are current. Tags narrow a run further: `flutter test integration_test --tags smoke` runs the scenarios tagged `@smoke`.
 
 ### Sharing steps with widget tests
 
-`test/shared_steps.dart` serves end-to-end features too; there is no second file in the end-to-end directory. Write shared steps against `WidgetTester get tester;` and they run in both:
+`test/shared_steps.dart` serves end-to-end features too; there is no second file in an end-to-end directory. Write shared steps against `WidgetTester get tester;` and they run in both:
 
 ```dart
 // test/shared_steps.dart (yours)
@@ -516,22 +559,34 @@ When `shared_steps.dart` exists before the steps file, `build` writes this for y
 
 ### Good to know
 
-- `build` covers both directories in one run, and checks for unused and ambiguous steps across them.
+- `build` covers every directory in one run, and checks for unused and ambiguous steps across them.
 - `dart run bdd_flutter test` runs only the tests in `test_dir`. Run end-to-end tests with the commands above.
-- Every scenario in the end-to-end directory is an end-to-end test: `@unitTest` and `@widgetTest` are ignored there. `@skip` and other tags work as usual.
+- Every scenario in an end-to-end directory is an end-to-end test: `@unitTest` and `@widgetTest` are ignored there. `@skip` and other tags work as usual.
 - End-to-end test names leave out `#` (`Example 1`, not `Example #1`): Android cuts a test's name there and would report a failed row as passed.
 
 ### Other settings
 
-Keys next to a preset override it, e.g. to use another directory. It can be inside `test_dir`, but not the same directory or a parent of it. Plain `flutter test` also picks up tests inside `test/`, so a separate directory is usually better:
+`dir` changes the directory of a preset. `build` accepts any directory that does not contain `test_dir`, but the tool that runs the tests has rules of its own, and `build` warns when they are not met:
+
+- **`integration_test`** tests must stay in `integration_test/` or a subdirectory, such as `dir: integration_test/flows/`. Flutter runs tests anywhere else as widget tests on your computer, not on the device.
+- **Patrol** tests can be anywhere, if `pubspec.yaml` names the same directory:
 
 ```yaml
+# .bdd_flutter/config.yaml
 e2e:
-  preset: integration_test
+  preset: patrol
   dir: e2e/
 ```
 
-Another test harness can be described instead of a preset:
+```yaml
+# pubspec.yaml
+patrol:
+  test_directory: e2e
+```
+
+Keep end-to-end tests out of `test/`, because plain `flutter test` runs everything in there.
+
+The other keys next to a preset override it too. Another test harness can be described instead of a preset:
 
 ```yaml
 e2e:
@@ -609,7 +664,7 @@ steps_mode: expressions
 
 # End-to-end tests, see "End-to-End Tests"
 e2e:
-  preset: integration_test   # or patrol
+  preset: integration_test   # or patrol, or a list of both
 ```
 
 | Option | Type | Default | Description |
@@ -620,7 +675,7 @@ e2e:
 | `additional_imports` | List | `[]` | Imports added to new `_steps.dart` files |
 | `steps_suffix` | String | `Steps` | Suffix of the steps class name |
 | `steps_mode` | `expressions` or `contract` | `expressions` | `contract` keeps the 2.x generated contract; any other value is an error |
-| `e2e` | Map | none | [End-to-end tests](#end-to-end-tests): `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
+| `e2e` | Map or list of maps | none | [End-to-end tests](#end-to-end-tests): `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
 
 ## Commands
 

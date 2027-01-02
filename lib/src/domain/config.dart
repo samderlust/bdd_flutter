@@ -34,11 +34,12 @@ class BDDConfig {
   /// the 2.x generated contract.
   final StepsMode stepsMode;
 
-  /// End-to-end tests (e.g. Patrol), or `null` when the project has none.
-  final E2EConfig? e2e;
+  /// End-to-end test setups (e.g. Patrol), each with its own directory;
+  /// empty when the project has none.
+  final List<E2EConfig> e2e;
 
   const BDDConfig({
-    this.e2e,
+    this.e2e = const [],
     this.testDir = 'test/',
     this.generateWidgetTests = true,
     this.ignoreFeatures = const [],
@@ -49,6 +50,15 @@ class BDDConfig {
   });
 
   /// The directories to scan for `.feature` files: [testDir], then the
-  /// end-to-end directory.
-  List<String> get featureDirs => [testDir, ?e2e?.dir];
+  /// end-to-end directories.
+  List<String> get featureDirs => [testDir, for (final setup in e2e) setup.dir];
+
+  /// The end-to-end setup for the feature at [path], or `null` when it is a
+  /// unit or widget feature.
+  E2EConfig? e2eFor(String path) {
+    for (final setup in e2e) {
+      if (setup.contains(path)) return setup;
+    }
+    return null;
+  }
 }
