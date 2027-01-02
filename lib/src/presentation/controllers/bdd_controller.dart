@@ -3,6 +3,7 @@ import 'dart:io';
 import '../../domain/config.dart';
 import '../../domain/feature.dart';
 import '../../domain/feature_files.dart';
+import '../../domain/normalize_path.dart';
 import '../../domain/shared_files.dart';
 import '../../domain/steps_mode.dart';
 import '../../infrastructure/builders/catalog_step_calls.dart';
@@ -16,6 +17,7 @@ import '../../infrastructure/parsers/feature_parse_exception.dart';
 import '../../infrastructure/parsers/feature_parser.dart';
 import '../../infrastructure/steps/steps_catalog.dart';
 import 'build_report.dart';
+import 'e2e_directory_check.dart';
 import 'expressions_build.dart';
 import 'shared_mixin.dart';
 import 'steps_file_check.dart';
@@ -37,6 +39,7 @@ class BDDController {
   final StepsStubBuilder _stubBuilder;
   final SharedStepsBuilder _sharedBuilder;
   final ExpressionsBuild _expressionsBuild;
+  final E2EDirectoryCheck _e2eDirectoryCheck;
 
   BDDController({
     FeatureParser? featureParser,
@@ -46,13 +49,15 @@ class BDDController {
     StepsStubBuilder stubBuilder = const StepsStubBuilder(),
     SharedStepsBuilder sharedBuilder = const SharedStepsBuilder(),
     ExpressionsBuild expressionsBuild = const ExpressionsBuild(),
+    E2EDirectoryCheck e2eDirectoryCheck = const E2EDirectoryCheck(),
   }) : _featureParser = featureParser ?? const FeatureParser(),
        _configParser = configParser ?? ConfigParser(),
        _formatter = formatter ?? const DartFormatCommand(),
        _contractBuilder = contractBuilder,
        _stubBuilder = stubBuilder,
        _sharedBuilder = sharedBuilder,
-       _expressionsBuild = expressionsBuild;
+       _expressionsBuild = expressionsBuild,
+       _e2eDirectoryCheck = e2eDirectoryCheck;
 
   /// Generates test files from every `.feature` file in the test directory.
   ///
@@ -63,6 +68,7 @@ class BDDController {
     if (featurePaths == null) return 0;
 
     final report = BuildReport();
+    report.addWarnings(_e2eDirectoryCheck.warnings(config.e2e));
     final features = await parseFeatures(featurePaths, config, report);
     if (config.stepsMode == StepsMode.expressions) {
       await _expressionsBuild.run(features, config, report, (path, content, {created = false}) {
@@ -97,18 +103,25 @@ class BDDController {
     }
   }
 
-  /// The `.feature` files to build, sorted, or `null` after printing why
-  /// there are none.
+  /// The `.feature` files to build, sorted, from the test directory and
+  /// the end-to-end directory, or `null` after printing why there are none.
   List<String>? findFeatureFiles(BDDConfig config) {
-    final testDir = Directory(config.testDir);
-    if (!testDir.existsSync()) {
-      stdout.writeln('Directory "${config.testDir}" not found.');
+    final dirs = config.featureDirs.where((d) => Directory(d).existsSync()).toList();
+    if (dirs.isEmpty) {
+      stdout.writeln('Directory "${config.featureDirs.join('" or "')}" not found.');
       return null;
     }
-    final paths = testDir.listSync(recursive: true).map((f) => f.path).where((p) => p.endsWith('.feature')).toList()
-      ..sort();
+    // Keyed by normalized path: an e2e dir may lie inside test_dir.
+    final unique = <String, String>{};
+    for (final dir in dirs) {
+      final found = Directory(dir).listSync(recursive: true).map((f) => f.path);
+      for (final path in found.where((p) => p.endsWith('.feature'))) {
+        unique.putIfAbsent(normalizePath(path), () => path);
+      }
+    }
+    final paths = unique.values.toList()..sort();
     if (paths.isEmpty) {
-      stdout.writeln('No .feature files found in "${config.testDir}".');
+      stdout.writeln('No .feature files found in "${dirs.join('" or "')}".');
       return null;
     }
     stdout.writeln('Found ${paths.length} feature file(s).');

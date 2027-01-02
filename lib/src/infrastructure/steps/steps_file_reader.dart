@@ -78,7 +78,7 @@ class StepsFileReader {
       path: context.path,
       isMixin: isMixin,
       mixins: mixins,
-      declaresTester: _declaresTester(body),
+      memberTypes: _memberTypes(body),
       steps: owner.steps,
       parameterTypes: owner.parameterTypes,
       hooks: owner.hooks,
@@ -166,19 +166,21 @@ class StepsFileReader {
     );
   }
 
-  /// Whether [body] declares `tester` as a `WidgetTester` field or getter.
-  static bool _declaresTester(ClassBody body) {
+  /// The declared types of the typed fields and getters of [body], by name.
+  static Map<String, String> _memberTypes(ClassBody body) {
+    final types = <String, String>{};
     for (final member in body.members) {
-      if (member is MethodDeclaration && member.isGetter && member.name.lexeme == 'tester') {
-        return member.returnType?.toSource() == 'WidgetTester';
+      if (member is MethodDeclaration && member.isGetter && member.returnType != null) {
+        types[member.name.lexeme] = member.returnType!.toSource();
       }
-      if (member is FieldDeclaration &&
-          member.fields.type?.toSource() == 'WidgetTester' &&
-          member.fields.variables.any((v) => v.name.lexeme == 'tester')) {
-        return true;
+      final type = member is FieldDeclaration ? member.fields.type?.toSource() : null;
+      if (member is FieldDeclaration && type != null) {
+        for (final variable in member.fields.variables) {
+          types[variable.name.lexeme] = type;
+        }
       }
     }
-    return false;
+    return types;
   }
 
   static String _annotationName(Annotation annotation) {

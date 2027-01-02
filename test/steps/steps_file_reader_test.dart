@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bdd_flutter/src/domain/hook_kind.dart';
+import 'package:bdd_flutter/src/domain/test_harness.dart';
 import 'package:bdd_flutter/src/infrastructure/steps/steps_file_reader.dart';
 import 'package:test/test.dart';
 
@@ -153,6 +154,23 @@ class C {
       expect(file.classNamed('A')!.declaresTester, isTrue);
       expect(file.classNamed('B')!.declaresTester, isTrue);
       expect(file.classNamed('C')!.declaresTester, isFalse);
+    });
+
+    test('tells which harness tester a class declares', () {
+      // Arrange
+      const source = r'''
+class A {
+  late PatrolIntegrationTester $;
+  WidgetTester get tester => $.tester;
+}
+''';
+
+      // Act
+      final steps = reader.parse(source, path: path).classNamed('A')!;
+
+      // Assert
+      expect(steps.declares(TestHarness.patrol), isTrue);
+      expect(steps.declaresTester, isTrue);
     });
 
     test('records the mixins a class uses', () {
