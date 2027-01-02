@@ -30,6 +30,8 @@ dev_dependencies:
   bdd_flutter: ^3.0.0
 ```
 
+[End-to-end tests](#end-to-end-tests) need the prerelease, `^3.1.0-dev.1`.
+
 Feedback and bug reports are welcome in the [issues](https://github.com/samderlust/bdd_flutter/issues).
 
 ## Quick Start
@@ -312,7 +314,7 @@ Use one of them, or [both](#using-both). They need `steps_mode: expressions`, th
 ```yaml
 # pubspec.yaml
 dev_dependencies:
-  bdd_flutter: ^3.1.0
+  bdd_flutter: ^3.1.0-dev.1
   flutter_test:
     sdk: flutter
   integration_test:
@@ -405,7 +407,7 @@ void main() {
 ```yaml
 # pubspec.yaml
 dev_dependencies:
-  bdd_flutter: ^3.1.0
+  bdd_flutter: ^3.1.0-dev.1
   flutter_test:
     sdk: flutter
   patrol: ^4.12.0
@@ -429,6 +431,8 @@ dart pub global activate patrol_cli
 e2e:
   preset: patrol
 ```
+
+`build` scans the same directory as Patrol: `patrol_test/`, or the [`test_directory`](https://patrol.leancode.co/documentation#configure-pubspec) under `patrol:` in `pubspec.yaml` if you set one.
 
 3. Create `patrol_test/login/login.feature`. Use the feature from the `integration_test` guide, and add a scenario only a native test can run:
 
@@ -670,7 +674,7 @@ e2e:
 | `additional_imports` | List | `[]` | Imports added to new `_steps.dart` files |
 | `steps_suffix` | String | `Steps` | Suffix of the steps class name |
 | `steps_mode` | `expressions` or `contract` | `expressions` | `contract` keeps the 2.x generated contract; any other value is an error |
-| `e2e` | Map or list of maps | none | [End-to-end tests](#end-to-end-tests): `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports` |
+| `e2e` | Map or list of maps | none | [End-to-end tests](#end-to-end-tests): `dir` and a `preset` (`integration_test`, `patrol`), or `test_function`, `tester_type`, `tester_field`, `import` and optional `widget_tester`, `main_setup`, `main_imports`. With a preset, `dir` is optional: `integration_test/` for `integration_test`, Patrol's `test_directory` or `patrol_test/` for `patrol` |
 
 ## Commands
 

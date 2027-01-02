@@ -1,4 +1,6 @@
-## Unreleased
+## 3.1.0-dev.1
+
+A prerelease to try end-to-end tests. The `e2e` config may still change before 3.1.0.
 
 ### Features
 
